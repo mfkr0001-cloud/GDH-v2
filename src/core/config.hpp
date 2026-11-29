@@ -5,43 +5,40 @@
 #include <string>
 #include <json.hpp>
 #include <fstream>
-#include <filesystem>
 #include <unordered_map>
 #include <variant>
 #include <type_traits>
 #include <asp/fs.hpp>
 
-inline std::filesystem::path getFolderPath() {
-    return std::filesystem::path(
-        geode::Mod::get()->getSaveDir().string()
-    );
+inline asp::fs::Path getFolderPath() {
+    return geode::Mod::get()->getSaveDir();
 }
 
-inline std::filesystem::path getFolderMacroPath() {
+inline asp::fs::Path getFolderMacroPath() {
     return getFolderPath() / "Macros";
 }
 
-inline std::filesystem::path getFolderPresetsPath() {
+inline asp::fs::Path getFolderPresetsPath() {
     return getFolderPath() / "Presets";
 }
 
-inline std::filesystem::path getFolderShowcasesPath() {
+inline asp::fs::Path getFolderShowcasesPath() {
     return getFolderPath() / "Showcases";
 }
 
-inline std::filesystem::path getFileDataPath() {
+inline asp::fs::Path getFileDataPath() {
     return getFolderPath() / "config3.json";
 }
 
-inline std::filesystem::path getLabelsDataPath() {
+inline asp::fs::Path getLabelsDataPath() {
     return getFolderPath() / "labels.json";
 }
 
-inline std::filesystem::path getColorsDataPath() {
+inline asp::fs::Path getColorsDataPath() {
     return getFolderPath() / "colors.txt";
 }
 
-inline std::filesystem::path getKeybindsDataPath() {
+inline asp::fs::Path getKeybindsDataPath() {
     return getFolderPath() / "keybinds.json";
 }
 
@@ -120,8 +117,8 @@ public:
         }
     }
 
-    void load(const std::filesystem::path& filepath) {
-        std::ifstream inFile(filepath);
+    void load(const asp::fs::Path& filepath) {
+        std::ifstream inFile(filepath.string());
 
         if (inFile.is_open()) {
             std::string file_contents(
@@ -141,8 +138,8 @@ public:
         }
     }
 
-    void save(const std::filesystem::path& filepath) const {
-        std::ofstream outFile(filepath);
+    void save(const asp::fs::Path& filepath) const {
+        std::ofstream outFile(filepath.string());
 
         if (outFile.is_open()) {
             outFile << constructJson().dump(
@@ -169,11 +166,11 @@ public:
     requires is_valid_type<T>
     R get(std::string_view key, const T& defaultValue) {
         if (!inited) {
-            auto CheckDir = [](const std::filesystem::path& path) {
+            auto CheckDir = [](const asp::fs::Path& path) {
                 std::error_code ec;
 
-                if (!std::filesystem::is_directory(path, ec)) {
-                    std::filesystem::create_directories(path, ec);
+                if (!asp::fs::is_directory(path, ec)) {
+                    asp::fs::create_directories(path, ec);
                 }
             };
 
