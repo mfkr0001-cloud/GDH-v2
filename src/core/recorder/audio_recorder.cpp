@@ -1,6 +1,9 @@
+
 #include "audio_recorder.hpp"
 #include "../config.hpp"
 #include <Geode/modify/PlayLayer.hpp>
+#include <filesystem>
+#include <system_error>
 
 using namespace GDH;
 using namespace geode::prelude;
@@ -13,20 +16,27 @@ void AudioRecorder::init() {
     std::snprintf(desc.name, sizeof(desc.name), "GDH DSP Recorder");
     desc.numinputbuffers = 1;
     desc.numoutputbuffers = 1;
-    
+
     desc.read = [](FMOD_DSP_STATE* dsp, float* inbuffer, float* outbuffer, unsigned int length, int inchannels, int* outchannels) -> FMOD_RESULT {
         auto recorder = &AudioRecorder::get();
         auto channels = *outchannels;
-        
+
         std::memcpy(outbuffer, inbuffer, length * channels * sizeof(float));
 
         if (!recorder->is_recording) return FMOD_OK;
 
         {
             std::lock_guard<std::mutex> lock(recorder->m_lock);
-            recorder->m_data.insert(recorder->m_data.end(), inbuffer, inbuffer + length * channels);
-            recorder->m_current_audio_time += static_cast<double>(length) / recorder->m_sampleRate;
+            recorder->m_data.insert(
+                recorder->m_data.end(),
+                inbuffer,
+                inbuffer + length * channels
+            );
+
+            recorder->m_current_audio_time +=
+                static_cast<double>(length) / recorder->m_sampleRate;
         }
+
         recorder->m_cv.notify_all();
 
         return FMOD_OK;
@@ -42,7 +52,7 @@ void AudioRecorder::start() {
 
     m_masterGroup->addDSP(0, m_dsp);
     m_masterGroup->setPaused(true);
-    
+
     {
         std::lock_guard<std::mutex> lock(m_lock);
         m_data.clear();
@@ -56,16 +66,20 @@ void AudioRecorder::stop() {
     if (!is_recording) return;
 
     m_masterGroup->removeDSP(m_dsp);
-    
+
     {
         std::lock_guard<std::mutex> lock(m_lock);
         is_recording = false;
     }
-    
+
     m_masterGroup->setPaused(false);
 
     #ifdef GEODE_IS_WINDOWS
-    asp::fs::Path folder = Config::get().get<std::string>("recorder::path", (getFolderPath() / "Showcases").string());
+    asp::fs::Path folder = Config::get().get<std::string>(
+        "recorder::path",
+        (getFolderPath() / "Showcases").string()
+    );
+
     save_to_wav(folder / audio_name);
     #endif
 }
@@ -88,14 +102,22 @@ void AudioRecorder::wait_for_audio(double dt) {
 
     m_masterGroup->setPaused(false);
 
-    bool reached_target = m_cv.wait_for(lock, std::chrono::milliseconds(100), [this] {
-        return m_current_audio_time >= m_target_audio_time;
-    });
+    bool reached_target = m_cv.wait_for(
+        lock,
+        std::chrono::milliseconds(100),
+        [this] {
+            return m_current_audio_time >= m_target_audio_time;
+        }
+    );
 
     m_masterGroup->setPaused(true);
 
     if (!reached_target) {
-        geode::log::warn("timeout waiting for audio! current: {}; target: {}", m_current_audio_time, m_target_audio_time);
+        geode::log::warn(
+            "timeout waiting for audio! current: {}; target: {}",
+            m_current_audio_time,
+            m_target_audio_time
+        );
     }
 }
 
@@ -103,13 +125,31 @@ void AudioRecorder::save_to_wav(const asp::fs::Path& filename) {
     std::lock_guard<std::mutex> lock(m_lock);
     if (m_data.empty()) return;
 
-    int sampleRate = 0, channels = 0;
-    FMODAudioEngine::sharedEngine()->m_system->getSoftwareFormat(&sampleRate, nullptr, &channels);
+    int sampleRate = 0;
+    int channels = 0;
+
+    FMODAudioEngine::sharedEngine()->m_system->getSoftwareFormat(
+        &sampleRate,
+        nullptr,
+        &channels
+    );
+
     if (sampleRate == 0 || channels == 0) return;
 
-    asp::fs::create_directories(filename.parent_path());
+    std::filesystem::path nativePath(filename.string());
+    std::error_code ec;
 
-    std::ofstream outFile(filename.string(), std::ios::binary);
+    std::filesystem::create_directories(nativePath.parent_path(), ec);
+
+    if (ec) {
+        geode::log::error(
+            "Failed to create WAV directory: {}",
+            ec.message()
+        );
+        return;
+    }
+
+    std::ofstream outFile(nativePath.string(), std::ios::binary);
     if (!outFile.is_open()) return;
 
     struct WavHeader {
@@ -129,13 +169,27 @@ void AudioRecorder::save_to_wav(const asp::fs::Path& filename) {
     };
 
     WavHeader header;
+
     header.numChannels = static_cast<uint16_t>(channels);
     header.sampleRate = static_cast<uint32_t>(sampleRate);
-    header.byteRate = header.sampleRate * header.numChannels * sizeof(float);
-    header.blockAlign = header.numChannels * sizeof(float);
-    header.subchunk2Size = static_cast<uint32_t>(m_data.size() * sizeof(float));
+    header.byteRate =
+        header.sampleRate * header.numChannels * sizeof(float);
+
+    header.blockAlign =
+        header.numChannels * sizeof(float);
+
+    header.subchunk2Size =
+        static_cast<uint32_t>(m_data.size() * sizeof(float));
+
     header.chunkSize = 36 + header.subchunk2Size;
 
-    outFile.write(reinterpret_cast<const char*>(&header), sizeof(header));
-    outFile.write(reinterpret_cast<const char*>(m_data.data()), m_data.size() * sizeof(float));
+    outFile.write(
+        reinterpret_cast<const char*>(&header),
+        sizeof(header)
+    );
+
+    outFile.write(
+        reinterpret_cast<const char*>(m_data.data()),
+        m_data.size() * sizeof(float)
+    );
 }
