@@ -23,6 +23,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Apply GDH hook fix
+        shell: bash
+        run: git apply --whitespace=nowarn gdh-fix.patch
+
       - name: Install 7zip
         run: |
           sudo apt-get update
