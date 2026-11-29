@@ -1,4 +1,5 @@
 #include <Geode/Geode.hpp>
+#include <string>
 #include <Geode/modify/CCTextInputNode.hpp>
 #include "../../core/gui.hpp"
 
@@ -12,7 +13,7 @@ class $modify(TextLengthCCTextInputNode, CCTextInputNode) {
         hack.addHookPtr(self.getHook("CCTextInputNode::updateLabel").unwrap());
     }
 
-    void updateLabel(gd::string str) {
+    void updateLabel(std::string str) {
         this->setMaxLabelLength(9999);
         CCTextInputNode::updateLabel(str);
     }
