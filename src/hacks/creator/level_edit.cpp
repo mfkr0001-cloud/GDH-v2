@@ -1,4 +1,5 @@
 #include <Geode/Geode.hpp>
+#include <string>
 #include <Geode/modify/PauseLayer.hpp>
 #include <Geode/modify/EditorUI.hpp>
 #include <Geode/modify/EditorPauseLayer.hpp>
@@ -81,7 +82,7 @@ class $modify(LevelEditLevelTools, LevelTools) {
         hack.addHookPtr(self.getHook("LevelTools::verifyLevelIntegrity").unwrap());
     }
 
-    static bool verifyLevelIntegrity(gd::string p0, int p1) {
+    static bool verifyLevelIntegrity(std::string p0, int p1) {
         if (LevelTools::verifyLevelIntegrity(p0, p1))
             return true;
             
