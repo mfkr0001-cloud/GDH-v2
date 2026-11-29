@@ -37,6 +37,7 @@ const std::vector<std::pair<const char*, const char*>> g_labelTemplates = {
     {"Level ID", "{level_id}"},
     {"Level progress", "{progress:2}"},
     {"Noclip Accuracy (%)", "{noclip_accuracy}%"},
+    {"Noclip Deaths", "{noclip_deaths} Noclip Deaths"},
     {"Normal Percent", "{normal_percent}%"},
     {"Player 1 Information", "{p1::x}{\\n}{p1::y}{\\n}{p1::y_vel}{\\n}P1Flip: {p1::is_upside_down}"},
     {"Player 2 Information", "{p2::x}{\\n}{p2::y}{\\n}{p2::y_vel}{\\n}P2Flip: {p2::is_upside_down}"},
@@ -160,7 +161,7 @@ $execute {
                     std::string_view nameView(name);
                     bool isRainbowButton = (nameView == "Rainbow Text");
                     bool isCPSButton = nameView.contains("CPS Counter");
-                    bool isNoclip = (nameView == "Death Counter" || nameView == "Noclip Accuracy (%)");
+                    bool isNoclip = (nameView == "Death Counter" || nameView == "Noclip Accuracy (%)" || nameView == "Noclip Deaths");
 
                     if (isRainbowButton) g_newLabelColor[3] = 0.85f;
                     
