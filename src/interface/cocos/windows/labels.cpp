@@ -28,10 +28,6 @@ protected:
         title->setScale(0.7f);
         m_mainLayer->addChild(title);
 
-        auto closeBtn = CCSprite::create("GDH_closeBtn.png"_spr);
-        closeBtn->setScale(0.75f);
-        m_closeBtn->setSprite(closeBtn);
-
         std::vector<std::pair<std::string, std::string>> templates = {
             {"Attempts", "Attempt {attempt}"},
             {"Best Run", "Best Run: {best_run}"},
@@ -138,10 +134,6 @@ protected:
 
     bool init(GDH::Labels::Corner corner, size_t index, HacksTab* tab) {
         if (!geode::Popup::init(280.f, 210.f, "GDH_square.png"_spr)) return false;
-
-        auto closeBtn = CCSprite::create("GDH_closeBtn.png"_spr);
-        closeBtn->setScale(0.75f);
-        m_closeBtn->setSprite(closeBtn);
 
         m_corner = corner;
         m_index = index;
