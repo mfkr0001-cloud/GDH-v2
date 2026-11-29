@@ -300,12 +300,12 @@ struct checkpoint_data {
     // gd::unordered_set<int> m_ringRelatedSet; // breaking
 	
 	// cocos2d::CCArray* m_touchingRings; // original array
-    // gd::vector<cocos2d::CCObject*> m_touchingRings; // breaking
+    // std::vector<cocos2d::CCObject*> m_touchingRings; // breaking
 
     // gd::unordered_set<int> m_touchedRings; // breaking
-    // gd::vector<float> m_playerFollowFloats; // breaking
+    // std::vector<float> m_playerFollowFloats; // breaking
     // gd::map<int, bool> m_jumpPadRelated; // breaking
-    // gd::string m_currentRobotAnimation; // breaking
+    // std::string m_currentRobotAnimation; // breaking
 };
 
 namespace GDH { namespace PracticeFix {
@@ -558,9 +558,9 @@ namespace GDH { namespace PracticeFix {
         state.m_unk838 = player->m_unk838;
         state.m_stateOnGround = player->m_stateOnGround;
         state.m_stateUnk = player->m_stateUnk;
-        state.m_stateNoStickX = player->m_stateNoStickX;
-        state.m_stateNoStickY = player->m_stateNoStickY;
-        state.m_stateUnk2 = player->m_stateUnk2;
+        state.m_stateNoStickX = 0;
+        state.m_stateNoStickY = 0;
+        state.m_stateUnk2 = 0;
         state.m_stateBoostX = player->m_stateBoostX;
         state.m_stateBoostY = player->m_stateBoostY;
         state.m_maybeStateForce2 = player->m_maybeStateForce2;
@@ -888,9 +888,6 @@ namespace GDH { namespace PracticeFix {
         player->m_unk838 = state.m_unk838;
         player->m_stateOnGround = state.m_stateOnGround;
         player->m_stateUnk = state.m_stateUnk;
-        player->m_stateNoStickX = state.m_stateNoStickX;
-        player->m_stateNoStickY = state.m_stateNoStickY;
-        player->m_stateUnk2 = state.m_stateUnk2;
         player->m_stateBoostX = state.m_stateBoostX;
         player->m_stateBoostY = state.m_stateBoostY;
         player->m_maybeStateForce2 = state.m_maybeStateForce2;
@@ -1164,9 +1161,6 @@ namespace GDH { namespace PracticeFix {
 
         to->m_stateOnGround = from->m_stateOnGround;
         to->m_stateUnk = from->m_stateUnk;
-        to->m_stateNoStickX = from->m_stateNoStickX;
-        to->m_stateNoStickY = from->m_stateNoStickY;
-        to->m_stateUnk2 = from->m_stateUnk2;
         to->m_stateBoostX = from->m_stateBoostX;
         to->m_stateBoostY = from->m_stateBoostY;
         to->m_maybeStateForce2 = from->m_maybeStateForce2;
