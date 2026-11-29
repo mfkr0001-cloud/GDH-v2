@@ -99,18 +99,18 @@ void Recorder::startWindowsEncoder() {
         }
 
         if (record_audio) {
-            std::filesystem::path folder = Config::get().get<std::string>("recorder::path", (getFolderPath() / "Showcases").string());
-            std::filesystem::path video_path = folder / videoName;
-            std::filesystem::path audio_path = folder / AudioRecorder::get().audio_name;
-            std::filesystem::path temp_video_path = folder / ("temp_" + videoName);
+            asp::fs::Path folder = Config::get().get<std::string>("recorder::path", (getFolderPath() / "Showcases").string());
+            asp::fs::Path video_path = folder / videoName;
+            asp::fs::Path audio_path = folder / AudioRecorder::get().audio_name;
+            asp::fs::Path temp_video_path = folder / ("temp_" + videoName);
 
             std::error_code ec;
-            if (!std::filesystem::exists(video_path, ec) || !std::filesystem::exists(audio_path, ec)) {
+            if (!asp::fs::exists(video_path, ec) || !asp::fs::exists(audio_path, ec)) {
                 geode::log::error("video or audio file missing before merge");
                 return;
             }
 
-            std::filesystem::rename(video_path, temp_video_path, ec);
+            asp::fs::rename(video_path, temp_video_path, ec);
             if (ec) {
                 geode::log::error("failed to rename video for temp processing");
                 return;
@@ -127,12 +127,12 @@ void Recorder::startWindowsEncoder() {
             auto merge_process = subprocess::Popen(merge_cmd, !console);
             int merge_code = merge_process.close();
 
-            if (merge_code == 0 && std::filesystem::exists(video_path, ec)) {
-                std::filesystem::remove(temp_video_path, ec);
-                std::filesystem::remove(audio_path, ec);
+            if (merge_code == 0 && asp::fs::exists(video_path, ec)) {
+                asp::fs::remove(temp_video_path, ec);
+                asp::fs::remove(audio_path, ec);
             } else {
                 geode::log::error("merge process failed ({}), restoring original video", merge_code);
-                std::filesystem::rename(temp_video_path, video_path, ec);
+                asp::fs::rename(temp_video_path, video_path, ec);
             }
         }
     }).detach();
@@ -142,7 +142,7 @@ void Recorder::startWindowsEncoder() {
 #if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_MACOS)
 void Recorder::startAndroidEncoder() {
     std::thread([this]() {
-        std::filesystem::path folder = Config::get().get<std::string>("recorder::path", (getFolderPath() / "Showcases").string());
+        asp::fs::Path folder = Config::get().get<std::string>("recorder::path", (getFolderPath() / "Showcases").string());
         auto encoder = new H264Encoder(width, height, fps, bitrate, ultrafast ? "ultrafast" : "medium");
 
         if (!encoder->is_valid() || !encoder->start((folder / videoName).string())) {
@@ -264,7 +264,7 @@ void Recorder::compile_command() {
     
     if (!vf_args.empty()) command += fmt::format(" -vf {}", vf_args);
 
-    std::filesystem::path folder = Config::get().get<std::string>("recorder::path", (getFolderPath() / "Showcases").string());
+    asp::fs::Path folder = Config::get().get<std::string>("recorder::path", (getFolderPath() / "Showcases").string());
     command += fmt::format(" -an \"{}\\{}\"", folder.string(), videoName);
 }
 
