@@ -2,16 +2,12 @@
 #pragma once
 
 #include <Geode/Geode.hpp>
-#include <map>
 #include <string>
-#include <json.hpp>
-#include <fstream>
 #include <cstdio>
-#include <unordered_map>
 #include <variant>
 #include <type_traits>
-#include <filesystem>
-#include <system_error>
+#include <utility>
+#include <json.hpp>
 #include <asp/fs.hpp>
 
 inline asp::fs::Path getFolderPath() {
@@ -63,7 +59,10 @@ using optional_ref = std::conditional_t<
     T
 >;
 
-template <typename T, typename U = std::remove_cvref_t<std::decay_t<T>>>
+template <
+    typename T,
+    typename U = std::remove_cvref_t<std::decay_t<T>>
+>
 constexpr bool is_valid_type =
     std::is_same_v<U, bool> ||
     std::is_same_v<U, float> ||
@@ -102,6 +101,8 @@ public:
     }
 
     void loadFromJson(const nlohmann::json& json) {
+        if (!json.is_object()) return;
+
         for (auto it = json.begin(); it != json.end(); ++it) {
             const auto& key = it.key();
             const auto& value = it.value();
@@ -121,44 +122,57 @@ public:
         }
     }
 
-    // NOTE: Config::get() is first called from static initializers (Hack::addHookPtr),
-    // so C stdio is used here instead of iostreams: std::ifstream/std::ofstream crash
-    // (ios_base destructor) when used that early on Android.
     void load(const asp::fs::Path& filepath) {
-        std::FILE* inFile = std::fopen(filepath.string().c_str(), "rb");
-        if (!inFile) return;
+        std::FILE* file = std::fopen(
+            filepath.string().c_str(),
+            "rb"
+        );
 
-        std::string file_contents;
+        if (!file) return;
+
+        std::string contents;
         char buffer[4096];
-        size_t read = 0;
-        while ((read = std::fread(buffer, 1, sizeof(buffer), inFile)) > 0) {
-            file_contents.append(buffer, read);
-        }
-        std::fclose(inFile);
 
-        nlohmann::json json =
-            nlohmann::json::parse(file_contents, nullptr, false);
+        size_t count = 0;
 
-        if (json.is_discarded()) {
-            return;
+        while ((count = std::fread(
+            buffer, 1, sizeof(buffer), file
+        )) > 0) {
+            contents.append(buffer, count);
         }
+
+        std::fclose(file);
+
+        if (contents.empty()) return;
+
+        auto json = nlohmann::json::parse(
+            contents,
+            nullptr,
+            false
+        );
+
+        if (json.is_discarded()) return;
 
         loadFromJson(json);
     }
 
     void save(const asp::fs::Path& filepath) const {
-        std::FILE* outFile = std::fopen(filepath.string().c_str(), "wb");
-        if (!outFile) return;
+        std::FILE* file = std::fopen(
+            filepath.string().c_str(),
+            "wb"
+        );
 
-        std::string data = constructJson().dump(
+        if (!file) return;
+
+        const std::string data = constructJson().dump(
             4,
             ' ',
             false,
             nlohmann::json::error_handler_t::replace
         );
 
-        std::fwrite(data.data(), 1, data.size(), outFile);
-        std::fclose(outFile);
+        std::fwrite(data.data(), 1, data.size(), file);
+        std::fclose(file);
     }
 
     template <typename T>
@@ -174,26 +188,13 @@ public:
     requires is_valid_type<T>
     R get(std::string_view key, const T& defaultValue) {
         if (!inited) {
-            auto CheckDir = [](const asp::fs::Path& path) {
-                std::error_code ec;
-
-                std::filesystem::path nativePath(path.string());
-
-                if (!std::filesystem::is_directory(nativePath, ec)) {
-                    ec.clear();
-                    std::filesystem::create_directories(nativePath, ec);
-                }
-            };
-
-            CheckDir(getFolderMacroPath());
-            CheckDir(getFolderShowcasesPath());
-            CheckDir(getFolderPresetsPath());
-
-            this->load(getFileDataPath());
+            load(getFileDataPath());
             inited = true;
         }
 
-        if (auto it = m_values.find(key); it != m_values.end()) {
+        auto it = m_values.find(key);
+
+        if (it != m_values.end()) {
             if (auto* ptr = std::get_if<T>(&it->second)) {
                 return *ptr;
             }
@@ -203,7 +204,12 @@ public:
     }
 
 private:
-    using Value = std::variant<bool, int, float, std::string>;
+    using Value = std::variant<
+        bool,
+        int,
+        float,
+        std::string
+    >;
 
     Config() = default;
 
