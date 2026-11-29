@@ -1,4 +1,5 @@
 #pragma once
+
 #include <Geode/Geode.hpp>
 #include <map>
 #include <string>
@@ -11,15 +12,38 @@
 #include <asp/fs.hpp>
 
 inline std::filesystem::path getFolderPath() {
-    return geode::Mod::get()->getSaveDir();
+    return std::filesystem::path(
+        geode::Mod::get()->getSaveDir().string()
+    );
 }
-inline std::filesystem::path getFolderMacroPath() { return getFolderPath() / "Macros"; }
-inline std::filesystem::path getFolderPresetsPath() { return getFolderPath() / "Presets"; }
-inline std::filesystem::path getFolderShowcasesPath() { return getFolderPath() / "Showcases"; }
-inline std::filesystem::path getFileDataPath() { return getFolderPath() / "config3.json"; }
-inline std::filesystem::path getLabelsDataPath() { return getFolderPath() / "labels.json"; }
-inline std::filesystem::path getColorsDataPath() { return getFolderPath() / "colors.txt"; }
-inline std::filesystem::path getKeybindsDataPath() { return getFolderPath() / "keybinds.json"; }
+
+inline std::filesystem::path getFolderMacroPath() {
+    return getFolderPath() / "Macros";
+}
+
+inline std::filesystem::path getFolderPresetsPath() {
+    return getFolderPath() / "Presets";
+}
+
+inline std::filesystem::path getFolderShowcasesPath() {
+    return getFolderPath() / "Showcases";
+}
+
+inline std::filesystem::path getFileDataPath() {
+    return getFolderPath() / "config3.json";
+}
+
+inline std::filesystem::path getLabelsDataPath() {
+    return getFolderPath() / "labels.json";
+}
+
+inline std::filesystem::path getColorsDataPath() {
+    return getFolderPath() / "colors.txt";
+}
+
+inline std::filesystem::path getKeybindsDataPath() {
+    return getFolderPath() / "keybinds.json";
+}
 
 template <typename T>
 struct requires_ref {
@@ -32,13 +56,18 @@ template <typename T>
 constexpr bool requires_ref_v = requires_ref<T>::value;
 
 template <typename T>
-using optional_ref = std::conditional_t<requires_ref_v<T>, T const&, T>;
+using optional_ref = std::conditional_t<
+    requires_ref_v<T>,
+    T const&,
+    T
+>;
 
 template <typename T, typename U = std::remove_cvref_t<std::decay_t<T>>>
-constexpr bool is_valid_type = std::is_same_v<U, bool>
-                            || std::is_same_v<U, float>
-                            || std::is_same_v<U, int>
-                            || std::is_same_v<U, std::string>;
+constexpr bool is_valid_type =
+    std::is_same_v<U, bool> ||
+    std::is_same_v<U, float> ||
+    std::is_same_v<U, int> ||
+    std::is_same_v<U, std::string>;
 
 class Config {
 public:
@@ -52,17 +81,22 @@ public:
 
     nlohmann::json constructJson() const {
         nlohmann::json json;
+
         for (const auto& [key, value] : m_values) {
             if (std::holds_alternative<bool>(value)) {
                 json[key] = std::get<bool>(value);
-            } else if (std::holds_alternative<float>(value)) {
+            }
+            else if (std::holds_alternative<float>(value)) {
                 json[key] = std::get<float>(value);
-            } else if (std::holds_alternative<int>(value)) {
+            }
+            else if (std::holds_alternative<int>(value)) {
                 json[key] = std::get<int>(value);
-            } else if (std::holds_alternative<std::string>(value)) {
+            }
+            else if (std::holds_alternative<std::string>(value)) {
                 json[key] = std::get<std::string>(value);
             }
         }
+
         return json;
     }
 
@@ -73,11 +107,14 @@ public:
 
             if (value.is_boolean()) {
                 m_values[key] = value.get<bool>();
-            } else if (value.is_number_float()) {
+            }
+            else if (value.is_number_float()) {
                 m_values[key] = value.get<float>();
-            } else if (value.is_number_integer()) {
+            }
+            else if (value.is_number_integer()) {
                 m_values[key] = value.get<int>();
-            } else if (value.is_string()) {
+            }
+            else if (value.is_string()) {
                 m_values[key] = value.get<std::string>();
             }
         }
@@ -85,10 +122,16 @@ public:
 
     void load(const std::filesystem::path& filepath) {
         std::ifstream inFile(filepath);
-        if (inFile.is_open()) {
-            std::string file_contents((std::istreambuf_iterator<char>(inFile)), std::istreambuf_iterator<char>());
 
-            nlohmann::json json = nlohmann::json::parse(file_contents, nullptr, false);
+        if (inFile.is_open()) {
+            std::string file_contents(
+                (std::istreambuf_iterator<char>(inFile)),
+                std::istreambuf_iterator<char>()
+            );
+
+            nlohmann::json json =
+                nlohmann::json::parse(file_contents, nullptr, false);
+
             if (json.is_discarded()) {
                 return;
             }
@@ -100,28 +143,40 @@ public:
 
     void save(const std::filesystem::path& filepath) const {
         std::ofstream outFile(filepath);
+
         if (outFile.is_open()) {
-            outFile << constructJson().dump(4, ' ', false, nlohmann::json::error_handler_t::replace);
+            outFile << constructJson().dump(
+                4,
+                ' ',
+                false,
+                nlohmann::json::error_handler_t::replace
+            );
+
             outFile.close();
         }
     }
 
-    template <typename T> requires is_valid_type<T>
+    template <typename T>
+    requires is_valid_type<T>
     void set(std::string key, T value) {
-        m_values.insert_or_assign(std::move(key), std::move(value));
+        m_values.insert_or_assign(
+            std::move(key),
+            std::move(value)
+        );
     }
 
-    template <typename T, typename R = optional_ref<T>> requires is_valid_type<T>
+    template <typename T, typename R = optional_ref<T>>
+    requires is_valid_type<T>
     R get(std::string_view key, const T& defaultValue) {
         if (!inited) {
-            auto CheckDir = [](const std::filesystem::path& path)
-            {
+            auto CheckDir = [](const std::filesystem::path& path) {
                 std::error_code ec;
-                if (!std::filesystem::is_directory(path, ec) || !asp::fs::exists(path))
-                {
-                    std::filesystem::create_directory(path, ec);
+
+                if (!std::filesystem::is_directory(path, ec)) {
+                    std::filesystem::create_directories(path, ec);
                 }
             };
+
             CheckDir(getFolderMacroPath());
             CheckDir(getFolderShowcasesPath());
             CheckDir(getFolderPresetsPath());
@@ -135,6 +190,7 @@ public:
                 return *ptr;
             }
         }
+
         return defaultValue;
     }
 
@@ -142,6 +198,7 @@ private:
     using Value = std::variant<bool, int, float, std::string>;
 
     Config() = default;
+
     geode::utils::StringMap<Value> m_values {};
 
     bool inited = false;
