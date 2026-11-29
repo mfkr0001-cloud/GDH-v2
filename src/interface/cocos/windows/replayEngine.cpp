@@ -1,4 +1,5 @@
 #include <Geode/Geode.hpp>
+#include <filesystem>
 #include "../hacks_tab.hpp"
 #include "../../../core/config.hpp"
 #include "../../../core/gui.hpp"
@@ -272,11 +273,12 @@ protected:
 
         scroll->m_contentLayer->addChild(CCNode::create());
 
-        for (const auto& entry : asp::fs::directory_iterator(getFolderMacroPath())) {
+        std::error_code dirEc;
+        for (const auto& entry : std::filesystem::directory_iterator(std::filesystem::path(getFolderMacroPath().string()), dirEc)) {
             if (entry.is_regular_file() && entry.path().extension() == ".re4") {
-                if (GDH::Utils::isOnlyAsciiPath(entry)) {
+                asp::fs::Path macroPath(entry.path().string());
+                if (GDH::Utils::isOnlyAsciiPath(macroPath)) {
                     std::string macroName = entry.path().stem().string();
-                    asp::fs::Path macroPath = entry.path();
     
                     auto menu = CCMenu::create();
                     menu->setContentSize({600.f, 25.f});
@@ -285,7 +287,7 @@ protected:
                     auto btn = CCMenuItemExt::createSpriteExtra(btnSprite, [this, macroPath](auto) {
                         auto& engine = GDH::ReplayEngine::get();
     
-                        engine.replay_name = macroPath.stem().string();
+                        engine.replay_name = std::filesystem::path(macroPath.string()).stem().string();
                         input->setString(engine.replay_name);
     
                         this->m_closeBtn->activate();
@@ -880,17 +882,18 @@ $execute {
                         return;
                     }
 
-                    if (selectedPath.extension() != ".re4") {
+                    std::filesystem::path sourcePath(selectedPath.string());
+                    if (sourcePath.extension() != ".re4") {
                         GDH::MaterialLayer(FLAlertLayer::create("Import", "Invalid file format. Only .re4 files are allowed", "OK"))->show();
                         return;
                     }
 
-                    auto destFolder = getFolderMacroPath();
+                    std::filesystem::path destFolder(getFolderMacroPath().string());
                     std::error_code ec;
-                    asp::fs::create_directories(destFolder, ec);
-                    auto destPath = destFolder / selectedPath.filename();
+                    std::filesystem::create_directories(destFolder, ec);
+                    std::filesystem::path destPath = destFolder / sourcePath.filename();
 
-                    asp::fs::copy_file(selectedPath, destPath, asp::fs::copy_options::overwrite_existing, ec);
+                    std::filesystem::copy_file(sourcePath, destPath, std::filesystem::copy_options::overwrite_existing, ec);
                     if (ec) {
                         GDH::MaterialLayer(FLAlertLayer::create("Import", "Failed to copy file", "OK"))->show();
                         return;
@@ -919,9 +922,9 @@ $execute {
                 "No", "Yes",
                 [&engine](auto, bool btn2) {
                     if (btn2) {
-                        auto fileToDelete = getFolderMacroPath() / (engine.replay_name + ".re4");
+                        std::filesystem::path fileToDelete = std::filesystem::path(getFolderMacroPath().string()) / (engine.replay_name + ".re4");
                         std::error_code ec;
-                        if (asp::fs::exists(fileToDelete) && asp::fs::remove(fileToDelete, ec)) {
+                        if (std::filesystem::exists(fileToDelete, ec) && std::filesystem::remove(fileToDelete, ec)) {
                             GDH::MaterialLayer(FLAlertLayer::create("Delete Macro", "Macro successfully deleted", "OK"))->show();
                         } else {
                             GDH::MaterialLayer(FLAlertLayer::create("Delete Macro", "Failed to delete macro file", "OK"))->show();
