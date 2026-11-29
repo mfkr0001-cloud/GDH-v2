@@ -271,11 +271,11 @@ void drawRecorderInterface() {
     if (presetsNeedRefresh) {
         presetFiles.clear();
         if (asp::fs::exists(getFolderPresetsPath())) {
-            for (const auto& entry : asp::fs::directory_iterator(getFolderPresetsPath())) {
-                if (entry.is_regular_file() && entry.path().extension() == ".preset") {
-                    presetFiles.push_back(entry.path());
-                }
-            }
+            for (const auto& entry : std::filesystem::directory_iterator(std::filesystem::path(getFolderPresetsPath().string()))) {
+    if (entry.is_regular_file() && entry.path().extension() == ".preset") {
+        presetFiles.push_back(asp::fs::Path(entry.path().string()));
+    }
+}
         }
         presetsNeedRefresh = false;
     }
