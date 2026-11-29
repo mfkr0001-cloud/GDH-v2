@@ -12,6 +12,26 @@
 
 using namespace GDH::Labels;
 
+// NOTE: Manager::load() runs from $execute, i.e. during dlopen/static init.
+// std::ifstream/ofstream must not be used there (crashes in ~basic_ios on
+// Android32), so file IO here uses plain C stdio, same as Config.
+static bool readWholeFile(const std::string& path, std::string& out) {
+    std::FILE* f = std::fopen(path.c_str(), "rb");
+    if (!f) return false;
+    char buf[4096];
+    size_t n;
+    while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0) out.append(buf, n);
+    std::fclose(f);
+    return true;
+}
+
+static void writeWholeFile(const std::string& path, const std::string& data) {
+    std::FILE* f = std::fopen(path.c_str(), "wb");
+    if (!f) return;
+    std::fwrite(data.data(), 1, data.size(), f);
+    std::fclose(f);
+}
+
 static std::chrono::steady_clock::time_point g_sessionStart;
 static float g_rainbowHue = 0.0f;
 
@@ -300,16 +320,12 @@ void Manager::save() {
         }
     }
 
-    std::ofstream outFile(getLabelsDataPath().string());
-
-    if (outFile.is_open()) {
-        outFile << obj.dump(4);
-    }
+    writeWholeFile(getLabelsDataPath().string(), obj.dump(4));
 }
 
 void Manager::load() {
-    std::ifstream inFile(getLabelsDataPath().string());
-    if (!inFile.is_open()) return;
+    std::string file_contents;
+    if (!readWholeFile(getLabelsDataPath().string(), file_contents)) return;
 
     labels.clear();
     labels[Corner::Top_Left] = {};
@@ -321,13 +337,6 @@ void Manager::load() {
     labels[Corner::Bottom_Left] = {};
     labels[Corner::Bottom_Center] = {};
     labels[Corner::Bottom_Right] = {};
-
-    std::string file_contents(
-        (std::istreambuf_iterator<char>(inFile)),
-        std::istreambuf_iterator<char>()
-    );
-
-    inFile.close();
 
     nlohmann::json obj =
         nlohmann::json::parse(file_contents, nullptr, false);
