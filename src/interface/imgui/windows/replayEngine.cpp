@@ -899,14 +899,15 @@ $execute {
 
         if (ImGuiH::ArrowButton("##replay_select", ImGuiDir_Down)) {
             replay_list.clear();
-            for (const auto& entry : asp::fs::directory_iterator(getFolderMacroPath())) {
-                if (entry.is_regular_file()) {
-                    if (entry.path().extension() == ".re4") {
-                        if (GDH::Utils::isOnlyAsciiPath(entry)) 
-                            replay_list.push_back(entry);
-                    }
-                }
-            }
+           for (const auto& entry : std::filesystem::directory_iterator(std::filesystem::path(getFolderMacroPath().string()))) {
+    if (entry.is_regular_file()) {
+        if (entry.path().extension() == ".re4") {
+            asp::fs::Path replayPath(entry.path().string());
+            if (GDH::Utils::isOnlyAsciiPath(replayPath))
+                replay_list.push_back(replayPath);
+        }
+    }
+}
             ImGui::OpenPopup("Select Replay");
         }
         
