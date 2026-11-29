@@ -126,6 +126,9 @@ bool renderVariable(geode::utils::StringBuffer<> &stream, std::string_view var_n
         stream.append(pl ? pl->m_level->m_practicePercent : 0);
     } else if (var_name == "noclip_accuracy") {
         stream.append(fmt::format("{:.2f}", NoclipAccuracy::get().getPercentage()));
+    } else if (var_name == "noclip_deaths") {
+        if (!Config::get().get<bool>("core.noclip", false)) return false;
+        stream.append(NoclipAccuracy::get().deaths_full);
     } else if (var_name == "deaths") {
         stream.append(NoclipAccuracy::get().deaths_full);
     } else if (var_name == "frame") {
