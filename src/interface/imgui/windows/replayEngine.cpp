@@ -34,7 +34,7 @@ std::string getFFmpegPath() {
     GDH::Recorder::get().console = consoleEnabled;
 
     auto geodePath = geode::dirs::getGameDir() / "ffmpeg.exe";
-    if (std::filesystem::exists(geodePath)) {
+    if (asp::fs::exists(geodePath)) {
         cachedPath = geodePath.string();
         return cachedPath;
     }
@@ -50,8 +50,8 @@ std::string getFFmpegPath() {
 }
 #endif
 
-void savePreset(const std::filesystem::path& path, const GDH::Recorder& recorder) {
-    std::ofstream file(path);
+void savePreset(const asp::fs::Path& path, const GDH::Recorder& recorder) {
+    std::ofstream file(path.string());
     if (!file.is_open()) return;
 
     file << "width=" << recorder.width << "\n";
@@ -65,8 +65,8 @@ void savePreset(const std::filesystem::path& path, const GDH::Recorder& recorder
     file << "record_audio=" << (recorder.record_audio ? 1 : 0) << "\n";
 }
 
-void loadPreset(const std::filesystem::path& path, GDH::Recorder& recorder) {
-    std::ifstream file(path);
+void loadPreset(const asp::fs::Path& path, GDH::Recorder& recorder) {
+    std::ifstream file(path.string());
     if (!file.is_open()) return;
 
     std::string line;
@@ -90,7 +90,7 @@ void loadPreset(const std::filesystem::path& path, GDH::Recorder& recorder) {
 }
 
 void drawRecorderInterface() {
-    std::filesystem::path folder = Config::get().get<std::string>("recorder::path", (getFolderPath() / "Showcases").string());
+    asp::fs::Path folder = Config::get().get<std::string>("recorder::path", (getFolderPath() / "Showcases").string());
 
     #ifdef GEODE_IS_WINDOWS
     std::string ffmpegPath = getFFmpegPath();
@@ -265,13 +265,13 @@ void drawRecorderInterface() {
     ImGui::Separator();
 
     static std::string customPresetName = "";
-    static std::vector<std::filesystem::path> presetFiles;
+    static std::vector<asp::fs::Path> presetFiles;
     static bool presetsNeedRefresh = true;
 
     if (presetsNeedRefresh) {
         presetFiles.clear();
-        if (std::filesystem::exists(getFolderPresetsPath())) {
-            for (const auto& entry : std::filesystem::directory_iterator(getFolderPresetsPath())) {
+        if (asp::fs::exists(getFolderPresetsPath())) {
+            for (const auto& entry : asp::fs::directory_iterator(getFolderPresetsPath())) {
                 if (entry.is_regular_file() && entry.path().extension() == ".preset") {
                     presetFiles.push_back(entry.path());
                 }
@@ -286,7 +286,7 @@ void drawRecorderInterface() {
     ImGui::SameLine();
     
     if (ImGuiH::Button("Save Preset") && !customPresetName.empty()) {
-        std::filesystem::create_directories(getFolderPresetsPath());
+        asp::fs::create_directories(getFolderPresetsPath());
         auto path = getFolderPresetsPath() / (customPresetName + ".preset");
         savePreset(path, recorder);
         presetsNeedRefresh = true;
@@ -296,7 +296,7 @@ void drawRecorderInterface() {
 
     if (ImGuiH::Button("Load Preset") && !customPresetName.empty()) {
         auto path = getFolderPresetsPath() / (customPresetName + ".preset");
-        if (std::filesystem::exists(path)) {
+        if (asp::fs::exists(path)) {
             loadPreset(path, recorder);
         }
     }
@@ -305,8 +305,8 @@ void drawRecorderInterface() {
 
     if (ImGuiH::Button("Delete Preset") && !customPresetName.empty()) {
         auto path = getFolderPresetsPath() / (customPresetName + ".preset");
-        if (std::filesystem::exists(path)) {
-            std::filesystem::remove(path);
+        if (asp::fs::exists(path)) {
+            asp::fs::remove(path);
             presetsNeedRefresh = true;
         }
     }
@@ -751,7 +751,7 @@ void GDH::UI::drawMacroEditor() {
                             return;
                         }
 
-                        std::ifstream file(selectedPath);
+                        std::ifstream file(selectedPath.string());
                         if (!file.is_open()) {
                             ImGuiH::AddPopup("Failed to open file for reading");
                             return;
@@ -810,7 +810,7 @@ void GDH::UI::drawMacroEditor() {
                             return;
                         }
 
-                        std::ofstream file(selectedPath);
+                        std::ofstream file(selectedPath.string());
                         if (!file.is_open()) {
                             ImGuiH::AddPopup("Failed to open file for writing");
                             return;
@@ -849,7 +849,7 @@ $execute {
     window.setCustomWindowImGui([&config, &gui, &layout, &engine] {
         using namespace GDH;
 
-        static std::vector<std::filesystem::path> replay_list;
+        static std::vector<asp::fs::Path> replay_list;
         static bool isProSettingsOpen = true;
 
         if (ImGuiH::RadioButton("Disable", engine.mode == state::disable)) {
@@ -899,7 +899,7 @@ $execute {
 
         if (ImGuiH::ArrowButton("##replay_select", ImGuiDir_Down)) {
             replay_list.clear();
-            for (const auto& entry : std::filesystem::directory_iterator(getFolderMacroPath())) {
+            for (const auto& entry : asp::fs::directory_iterator(getFolderMacroPath())) {
                 if (entry.is_regular_file()) {
                     if (entry.path().extension() == ".re4") {
                         if (GDH::Utils::isOnlyAsciiPath(entry)) 
@@ -911,8 +911,8 @@ $execute {
         }
         
         if (ImGuiH::Button("Save", {ImGui::GetContentRegionAvail().x / 3, 0.f})) {
-            std::filesystem::path savePath = getFolderMacroPath() / (engine.replay_name + ".re4");
-            if (std::filesystem::exists(savePath)) {
+            asp::fs::Path savePath = getFolderMacroPath() / (engine.replay_name + ".re4");
+            if (asp::fs::exists(savePath)) {
                 ImGui::OpenPopup("Save Overwrite Warning");
             } else {
                 ImGuiH::AddPopup(engine.save(engine.replay_name));
