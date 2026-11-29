@@ -15,7 +15,7 @@
 #define COLOR_F32(x) ImVec4 { (((x) >> 24) & 0xFF) / 255.0f, (((x) >> 16) & 0xFF) / 255.0f, (((x) >> 8) & 0xFF) / 255.0f, ((x) & 0xFF) / 255.0f }
 // NOTE: must stay lazy. Mod::get() is not valid during static initialization
 // (this mod is early-load), so a namespace-scope global here crashes in dlopen.
-static std::filesystem::path getThemeFilePath() {
+static auto getThemeFilePath() {
     return geode::Mod::get()->getSaveDir() / "theme.json";
 }
 
