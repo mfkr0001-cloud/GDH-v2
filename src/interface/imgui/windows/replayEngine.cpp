@@ -306,7 +306,7 @@ void drawRecorderInterface() {
     if (ImGuiH::Button("Delete Preset") && !customPresetName.empty()) {
         auto path = getFolderPresetsPath() / (customPresetName + ".preset");
         if (asp::fs::exists(path)) {
-            asp::fs::remove(path);
+          std::filesystem::remove(std::filesystem::path(path.string()));
             presetsNeedRefresh = true;
         }
     }
