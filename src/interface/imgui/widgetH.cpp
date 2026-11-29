@@ -488,7 +488,7 @@ namespace ImGuiH {
                         }
 
                         std::error_code ec;
-                        asp::fs::copy_file(selectedPath, themeFilePath, asp::fs::copy_options::overwrite_existing, ec);
+                    std::filesystem::copy_file(std::filesystem::path(selectedPath.string()), std::filesystem::path(themeFilePath.string()), std::filesystem::copy_options::overwrite_existing, ec);
                         if (ec) {
                             AddPopup("Failed to copy theme file");
                             return;
