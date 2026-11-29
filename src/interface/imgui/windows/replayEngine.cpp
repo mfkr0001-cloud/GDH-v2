@@ -1,6 +1,7 @@
 #if defined(GEODE_IS_DESKTOP) || defined(GEODE_IS_ANDROID)
 #include <Geode/Geode.hpp>
-#include <filesystem>                                                                               #include "imgui.h"
+#include <filesystem>
+#include "imgui.h"
 #include <imgui_stdlib.h>
 #include <imgui-cocos.hpp>
 #include "../../../core/config.hpp"
