@@ -59,6 +59,39 @@ jobs:
         with:
           target: ${{ matrix.target }}
 
+      - name: Diagnose crash address (Android32 only)
+        if: always() && matrix.target == 'Android32'
+        shell: bash
+        run: |
+          set +e
+          SO=""
+          for g in $(find . -name '*.geode' -not -path './.git/*'); do
+            rm -rf /tmp/geodex && mkdir -p /tmp/geodex
+            unzip -o -q "$g" -d /tmp/geodex
+            f=$(find /tmp/geodex -name 'tobyadd.gdh.android32.so' | head -1)
+            if [ -n "$f" ]; then SO="$f"; break; fi
+          done
+          echo "SO=$SO"
+          if [ -z "$SO" ]; then echo "android32 .so not found"; exit 0; fi
+
+          A2L=$(find / -name llvm-addr2line -type f 2>/dev/null | head -1)
+          OBJ=$(find / -name llvm-objdump -type f 2>/dev/null | head -1)
+          if [ -z "$A2L" ] || [ -z "$OBJ" ]; then
+            sudo apt-get install -y llvm >/dev/null 2>&1
+            A2L=$(command -v llvm-addr2line || ls /usr/bin/llvm-addr2line* | head -1)
+            OBJ=$(command -v llvm-objdump || ls /usr/bin/llvm-objdump* | head -1)
+          fi
+          echo "A2L=$A2L"; echo "OBJ=$OBJ"
+
+          echo "===== addr2line ====="
+          for a in 0x121ad48 0x121ad4a; do
+            echo "-- $a"; "$A2L" -f -C -i -e "$SO" $a
+          done
+
+          echo "===== calls near crash (0x121ac80 - 0x121ad60) ====="
+          "$OBJ" -d -C --no-show-raw-insn --start-address=0x121ac80 --stop-address=0x121ad60 "$SO" | tail -120
+          exit 0
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         if: always()
