@@ -1,0 +1,1725 @@
+diff -ruN a/src/core/hacks.cpp b/src/core/hacks.cpp
+--- a/src/core/hacks.cpp	2026-11-29 10:57:55.628132196 +0000
++++ b/src/core/hacks.cpp	2026-11-29 10:57:55.639564205 +0000
+@@ -87,11 +87,25 @@
+ } 
+ 
+ void Hack::addHookPtr(geode::Hook* ptr) { 
++    if (!ptr) return;
++
+     auto& config = Config::get();
+     m_hooksPtr.insert(ptr);
+     (void)ptr->setAutoEnable(config.get(m_ID, false));
+ }
+ 
++void Hack::addHookPtr(geode::Result<geode::Hook*> hook) {
++    if (hook.isErr()) {
++        geode::log::warn(
++            "[GDH] {}: hook not available, skipping ({})",
++            m_ID, hook.unwrapErr()
++        );
++        return;
++    }
++
++    addHookPtr(hook.unwrap());
++}
++
+ void Hack::enableHooks(bool state) {
+     for (geode::Hook* hookPtr : m_hooksPtr) {
+         (void)hookPtr->toggle(state);
+diff -ruN a/src/core/hacks.hpp b/src/core/hacks.hpp
+--- a/src/core/hacks.hpp	2026-11-29 10:57:55.628166693 +0000
++++ b/src/core/hacks.hpp	2026-11-29 10:57:55.639671385 +0000
+@@ -23,7 +23,12 @@
+         void setDisabled(bool value);
+         void setHandler(geode::Function<void(bool)> func);
+         void setEarlyInit(bool value);
+-        void addHookPtr(geode::Hook* ptr);     
++        void addHookPtr(geode::Hook* ptr);
++        // Safe variant: accepts the Result returned by Modify::getHook().
++        // A missing hook (e.g. function not bound/hookable on this platform)
++        // is logged and skipped instead of throwing geode::UnwrapException
++        // from a static constructor.
++        void addHookPtr(geode::Result<geode::Hook*> hook);
+         void setGameVariableID(const std::string& key);
+ 
+         void setCustomWindowImGui(geode::Function<void()> func) { m_handlerImGui = std::move(func); };
+diff -ruN a/src/hacks/bot/replay.cpp b/src/hacks/bot/replay.cpp
+--- a/src/hacks/bot/replay.cpp	2026-11-29 10:57:55.629620193 +0000
++++ b/src/hacks/bot/replay.cpp	2026-11-29 10:57:55.641345875 +0000
+@@ -195,7 +195,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Invisible").findHackByName("TPS");   
+         hack.setCheating(true);
+-        hack.addHookPtr(self.getHook("cocos2d::CCScheduler::update").unwrap());
++        hack.addHookPtr(self.getHook("cocos2d::CCScheduler::update"));
+     }
+ 
+     void update(float dt) {
+@@ -241,9 +241,9 @@
+         auto& gui = GDH::Gui::get();
+         auto& tps = gui.getWindow("Invisible").findHackByName("TPS");       
+         tps.setCheating(true); 
+-        tps.addHookPtr(self.getHook("GJBaseGameLayer::getModifiedDelta").unwrap());
++        tps.addHookPtr(self.getHook("GJBaseGameLayer::getModifiedDelta"));
+         #if defined(GEODE_IS_INTEL_MAC)
+-        tps.addHookPtr(self.getHook("GJBaseGameLayer::update").unwrap());
++        tps.addHookPtr(self.getHook("GJBaseGameLayer::update"));
+         #endif
+     }
+ 
+@@ -395,9 +395,9 @@
+     static void onModify(auto& self) {
+         auto& gui = GDH::Gui::get();
+         auto& tps = gui.getWindow("Invisible").findHackByName("TPS");       
+-        tps.addHookPtr(self.getHook("PlayLayer::updateProgressbar").unwrap());
+-        tps.addHookPtr(self.getHook("PlayLayer::destroyPlayer").unwrap());
+-        tps.addHookPtr(self.getHook("PlayLayer::levelComplete").unwrap());
++        tps.addHookPtr(self.getHook("PlayLayer::updateProgressbar"));
++        tps.addHookPtr(self.getHook("PlayLayer::destroyPlayer"));
++        tps.addHookPtr(self.getHook("PlayLayer::levelComplete"));
+     }
+ 
+     bool init(GJGameLevel* level, bool dontCreateObjects) {
+diff -ruN a/src/hacks/bypass/allow_low_volume.cpp b/src/hacks/bypass/allow_low_volume.cpp
+--- a/src/hacks/bypass/allow_low_volume.cpp	2026-11-29 10:57:55.629675516 +0000
++++ b/src/hacks/bypass/allow_low_volume.cpp	2026-11-29 10:57:55.641783695 +0000
+@@ -10,8 +10,8 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Bypass").findHackByName("Allow Low Volume");        
+         
+-        hack.addHookPtr(self.getHook("PauseLayer::musicSliderChanged").unwrap());
+-        hack.addHookPtr(self.getHook("PauseLayer::sfxSliderChanged").unwrap());
++        hack.addHookPtr(self.getHook("PauseLayer::musicSliderChanged"));
++        hack.addHookPtr(self.getHook("PauseLayer::sfxSliderChanged"));
+     }
+ 
+     void musicSliderChanged(cocos2d::CCObject* sender) {
+@@ -38,8 +38,8 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Bypass").findHackByName("Allow Low Volume");        
+         
+-        hack.addHookPtr(self.getHook("OptionsLayer::musicSliderChanged").unwrap());
+-        hack.addHookPtr(self.getHook("OptionsLayer::sfxSliderChanged").unwrap());
++        hack.addHookPtr(self.getHook("OptionsLayer::musicSliderChanged"));
++        hack.addHookPtr(self.getHook("OptionsLayer::sfxSliderChanged"));
+     }
+ 
+     void musicSliderChanged(cocos2d::CCObject* sender) {
+diff -ruN a/src/hacks/bypass/character_filter.cpp b/src/hacks/bypass/character_filter.cpp
+--- a/src/hacks/bypass/character_filter.cpp	2026-11-29 10:57:55.629734190 +0000
++++ b/src/hacks/bypass/character_filter.cpp	2026-11-29 10:57:55.642292847 +0000
+@@ -10,7 +10,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Bypass").findHackByName("Character Filter");        
+         
+-        hack.addHookPtr(self.getHook("CCTextInputNode::updateLabel").unwrap());
++        hack.addHookPtr(self.getHook("CCTextInputNode::updateLabel"));
+     }
+ 
+     void updateLabel(std::string str) {
+diff -ruN a/src/hacks/bypass/checkpoint_limit.cpp b/src/hacks/bypass/checkpoint_limit.cpp
+--- a/src/hacks/bypass/checkpoint_limit.cpp	2026-11-29 10:57:55.629767783 +0000
++++ b/src/hacks/bypass/checkpoint_limit.cpp	2026-11-29 10:57:55.642342500 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Bypass").findHackByName("Checkpoint Limit");        
+         
+-        hack.addHookPtr(self.getHook("PlayLayer::storeCheckpoint").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::storeCheckpoint"));
+     }
+ 
+     void storeCheckpoint(CheckpointObject* obj) {        
+diff -ruN a/src/hacks/bypass/main_levels.cpp b/src/hacks/bypass/main_levels.cpp
+--- a/src/hacks/bypass/main_levels.cpp	2026-11-29 10:57:55.629800857 +0000
++++ b/src/hacks/bypass/main_levels.cpp	2026-11-29 10:57:55.642177407 +0000
+@@ -10,7 +10,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Bypass").findHackByName("Main Levels");        
+         
+-        hack.addHookPtr(self.getHook("GameLevelManager::getMainLevel").unwrap());
++        hack.addHookPtr(self.getHook("GameLevelManager::getMainLevel"));
+     }
+ 
+     GJGameLevel* getMainLevel(int levelID, bool dontGetLevelString) {
+@@ -27,7 +27,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Bypass").findHackByName("Main Levels");        
+         
+-        hack.addHookPtr(self.getHook("LevelAreaInnerLayer::init").unwrap());
++        hack.addHookPtr(self.getHook("LevelAreaInnerLayer::init"));
+     }
+ 
+     bool init(bool returning) {
+diff -ruN a/src/hacks/bypass/music_customizer.cpp b/src/hacks/bypass/music_customizer.cpp
+--- a/src/hacks/bypass/music_customizer.cpp	2026-11-29 10:57:55.629834079 +0000
++++ b/src/hacks/bypass/music_customizer.cpp	2026-11-29 10:57:55.641662314 +0000
+@@ -12,7 +12,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Bypass").findHackByName("Music Customizer");        
+         
+-        hack.addHookPtr(self.getHook("GameStatsManager::isItemUnlocked").unwrap());
++        hack.addHookPtr(self.getHook("GameStatsManager::isItemUnlocked"));
+     }
+ 
+     bool isItemUnlocked(UnlockType type, int key) {
+diff -ruN a/src/hacks/bypass/slider_limit.cpp b/src/hacks/bypass/slider_limit.cpp
+--- a/src/hacks/bypass/slider_limit.cpp	2026-11-29 10:57:55.629911771 +0000
++++ b/src/hacks/bypass/slider_limit.cpp	2026-11-29 10:57:55.642057604 +0000
+@@ -10,7 +10,7 @@
+     static void onModify(auto& self) {
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Bypass").findHackByName("Slider Limit");        
+-        hack.addHookPtr(self.getHook("SliderTouchLogic::ccTouchMoved").unwrap());
++        hack.addHookPtr(self.getHook("SliderTouchLogic::ccTouchMoved"));
+     }
+ 
+     void ccTouchMoved(cocos2d::CCTouch* touch, cocos2d::CCEvent* event) {
+@@ -32,7 +32,7 @@
+     static void onModify(auto& self) {
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Bypass").findHackByName("Slider Limit");        
+-        hack.addHookPtr(self.getHook("GJScaleControl::ccTouchMoved").unwrap());
++        hack.addHookPtr(self.getHook("GJScaleControl::ccTouchMoved"));
+     }
+ 
+     void ccTouchMoved(cocos2d::CCTouch* touch, cocos2d::CCEvent* event) {
+@@ -90,7 +90,7 @@
+     static void onModify(auto& self) {
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Bypass").findHackByName("Slider Limit");        
+-        hack.addHookPtr(self.getHook("EditorUI::scaleObjects").unwrap());
++        hack.addHookPtr(self.getHook("EditorUI::scaleObjects"));
+     }
+ 
+     void scaleObjects(cocos2d::CCArray* objects, float scaleX, float scaleY, cocos2d::CCPoint pivotPoint, ObjectScaleType type, bool lockMove) {
+diff -ruN a/src/hacks/bypass/text_length.cpp b/src/hacks/bypass/text_length.cpp
+--- a/src/hacks/bypass/text_length.cpp	2026-11-29 10:57:55.629948500 +0000
++++ b/src/hacks/bypass/text_length.cpp	2026-11-29 10:57:55.642234851 +0000
+@@ -10,7 +10,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Bypass").findHackByName("Text Length");        
+         
+-        hack.addHookPtr(self.getHook("CCTextInputNode::updateLabel").unwrap());
++        hack.addHookPtr(self.getHook("CCTextInputNode::updateLabel"));
+     }
+ 
+     void updateLabel(std::string str) {
+diff -ruN a/src/hacks/bypass/treasure_room.cpp b/src/hacks/bypass/treasure_room.cpp
+--- a/src/hacks/bypass/treasure_room.cpp	2026-11-29 10:57:55.629982538 +0000
++++ b/src/hacks/bypass/treasure_room.cpp	2026-11-29 10:57:55.641711838 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Bypass").findHackByName("Treasure Room");        
+         
+-        hack.addHookPtr(self.getHook("GameManager::getUGV").unwrap());
++        hack.addHookPtr(self.getHook("GameManager::getUGV"));
+     }
+ 
+     bool getUGV(char const* p0) {
+diff -ruN a/src/hacks/bypass/unlock_shops.cpp b/src/hacks/bypass/unlock_shops.cpp
+--- a/src/hacks/bypass/unlock_shops.cpp	2026-11-29 10:57:55.630015607 +0000
++++ b/src/hacks/bypass/unlock_shops.cpp	2026-11-29 10:57:55.641459766 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Bypass").findHackByName("Unlock Shops");        
+         
+-        hack.addHookPtr(self.getHook("GameManager::getUGV").unwrap());
++        hack.addHookPtr(self.getHook("GameManager::getUGV"));
+     }
+ 
+     bool getUGV(char const* p0) {
+diff -ruN a/src/hacks/bypass/unlock_vaults.cpp b/src/hacks/bypass/unlock_vaults.cpp
+--- a/src/hacks/bypass/unlock_vaults.cpp	2026-11-29 10:57:55.630054701 +0000
++++ b/src/hacks/bypass/unlock_vaults.cpp	2026-11-29 10:57:55.641963260 +0000
+@@ -16,7 +16,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Bypass").findHackByName("Unlock Vaults");        
+         
+-        hack.addHookPtr(self.getHook("GameManager::getUGV").unwrap());
++        hack.addHookPtr(self.getHook("GameManager::getUGV"));
+     }
+ 
+     bool getUGV(char const* p0) {
+@@ -35,8 +35,8 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Bypass").findHackByName("Unlock Vaults");        
+         
+-        hack.addHookPtr(self.getHook("GameStatsManager::isItemUnlocked").unwrap());
+-        hack.addHookPtr(self.getHook("GameStatsManager::getStat").unwrap());
++        hack.addHookPtr(self.getHook("GameStatsManager::isItemUnlocked"));
++        hack.addHookPtr(self.getHook("GameStatsManager::getStat"));
+     }
+ 
+     bool isItemUnlocked(UnlockType p0, int p1) {
+@@ -65,8 +65,8 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Bypass").findHackByName("Unlock Vaults");        
+         
+-        hack.addHookPtr(self.getHook("OptionsLayer::customSetup").unwrap());
+-        hack.addHookPtr(self.getHook("OptionsLayer::onSecretVault").unwrap());
++        hack.addHookPtr(self.getHook("OptionsLayer::customSetup"));
++        hack.addHookPtr(self.getHook("OptionsLayer::onSecretVault"));
+     }
+ 
+     void customSetup() {
+@@ -89,8 +89,8 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Bypass").findHackByName("Unlock Vaults");        
+         
+-        hack.addHookPtr(self.getHook("SecretLayer2::init").unwrap());
+-        hack.addHookPtr(self.getHook("SecretLayer2::onSecretLevel").unwrap());
++        hack.addHookPtr(self.getHook("SecretLayer2::init"));
++        hack.addHookPtr(self.getHook("SecretLayer2::onSecretLevel"));
+     }
+ 
+     bool init() {
+@@ -113,8 +113,8 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Bypass").findHackByName("Unlock Vaults");        
+         
+-        hack.addHookPtr(self.getHook("CreatorLayer::init").unwrap());
+-        hack.addHookPtr(self.getHook("CreatorLayer::onSecretVault").unwrap());
++        hack.addHookPtr(self.getHook("CreatorLayer::init"));
++        hack.addHookPtr(self.getHook("CreatorLayer::onSecretVault"));
+     }
+ 
+     bool init() {
+diff -ruN a/src/hacks/core/discord_rpc.cpp b/src/hacks/core/discord_rpc.cpp
+--- a/src/hacks/core/discord_rpc.cpp	2026-11-29 10:57:55.630185615 +0000
++++ b/src/hacks/core/discord_rpc.cpp	2026-11-29 10:57:55.643478620 +0000
+@@ -201,8 +201,8 @@
+         auto& hack = GDH::Gui::get().getWindow("Core").findHackByName("Discord RPC");
+         hack.setHandler([](bool enabled) { enabled ? DiscordManager::get().start() : DiscordManager::get().stop(); });
+ 
+-        hack.addHookPtr(self.getHook("PlayLayer::init").unwrap());
+-        hack.addHookPtr(self.getHook("PlayLayer::levelComplete").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::init"));
++        hack.addHookPtr(self.getHook("PlayLayer::levelComplete"));
+     }
+ 
+     struct Fields {
+@@ -234,7 +234,7 @@
+ class $modify(DiscordRPCLevelEditorLayer, LevelEditorLayer) {
+     static void onModify(auto& self) {
+         auto& hack = GDH::Gui::get().getWindow("Core").findHackByName("Discord RPC");
+-        hack.addHookPtr(self.getHook("LevelEditorLayer::init").unwrap());
++        hack.addHookPtr(self.getHook("LevelEditorLayer::init"));
+     }
+ 
+     struct Fields {
+diff -ruN a/src/hacks/core/lock_delta.cpp b/src/hacks/core/lock_delta.cpp
+--- a/src/hacks/core/lock_delta.cpp	2026-11-29 10:57:55.630320557 +0000
++++ b/src/hacks/core/lock_delta.cpp	2026-11-29 10:57:55.643193230 +0000
+@@ -94,7 +94,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Invisible").findHackByName("Lock Delta");
+ 
+-        hack.addHookPtr(self.getHook("PlayLayer::resetLevel").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::resetLevel"));
+     }
+ 
+     void resetLevel() {
+diff -ruN a/src/hacks/core/no_death_effect.cpp b/src/hacks/core/no_death_effect.cpp
+--- a/src/hacks/core/no_death_effect.cpp	2026-11-29 10:57:55.630356857 +0000
++++ b/src/hacks/core/no_death_effect.cpp	2026-11-29 10:57:55.643029191 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Core").findHackByName("No Death Effect");        
+         
+-        hack.addHookPtr(self.getHook("PlayerObject::playDeathEffect").unwrap());
++        hack.addHookPtr(self.getHook("PlayerObject::playDeathEffect"));
+     }
+ 
+     void playDeathEffect() {}
+diff -ruN a/src/hacks/core/no_respawn_blink.cpp b/src/hacks/core/no_respawn_blink.cpp
+--- a/src/hacks/core/no_respawn_blink.cpp	2026-11-29 10:57:55.630395784 +0000
++++ b/src/hacks/core/no_respawn_blink.cpp	2026-11-29 10:57:55.643596909 +0000
+@@ -10,7 +10,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Core").findHackByName("No Respawn Blink");        
+         
+-        // hack.addHookPtr(self.getHook("PlayerObject::playSpawnEffect").unwrap());
++        // hack.addHookPtr(self.getHook("PlayerObject::playSpawnEffect"));
+     }
+ 
+     void playSpawnEffect() {
+diff -ruN a/src/hacks/core/no_transition.cpp b/src/hacks/core/no_transition.cpp
+--- a/src/hacks/core/no_transition.cpp	2026-11-29 10:57:55.630444999 +0000
++++ b/src/hacks/core/no_transition.cpp	2026-11-29 10:57:55.643314969 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Core").findHackByName("No Transition Old");        
+         
+-        hack.addHookPtr(self.getHook("cocos2d::CCTransitionFade::create").unwrap());
++        hack.addHookPtr(self.getHook("cocos2d::CCTransitionFade::create"));
+     }
+ 
+     static cocos2d::CCTransitionFade* create(float t, cocos2d::CCScene *scene) {
+diff -ruN a/src/hacks/core/noclip.cpp b/src/hacks/core/noclip.cpp
+--- a/src/hacks/core/noclip.cpp	2026-11-29 10:57:55.630482249 +0000
++++ b/src/hacks/core/noclip.cpp	2026-11-29 10:57:55.643377200 +0000
+@@ -20,7 +20,7 @@
+         auto& hack = gui.getWindow("Core").findHackByName("Noclip");        
+         
+         (void) self.setHookPriority("PlayLayer::destroyPlayer", -30); 
+-        hack.addHookPtr(self.getHook("PlayLayer::destroyPlayer").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::destroyPlayer"));
+ 
+         hack.setCustomWindowImGui([
+             tintOnDeathKey = hack.formatAdditionalSetting("tint_on_death"),
+diff -ruN a/src/hacks/core/practice_music.cpp b/src/hacks/core/practice_music.cpp
+--- a/src/hacks/core/practice_music.cpp	2026-11-29 10:57:55.630586949 +0000
++++ b/src/hacks/core/practice_music.cpp	2026-11-29 10:57:55.642913858 +0000
+@@ -21,7 +21,7 @@
+             if (gjbgl) gjbgl->toggleMusicInPractice();
+         });
+ 
+-        hack.addHookPtr(self.getHook("GameStatsManager::isItemUnlocked").unwrap());
++        hack.addHookPtr(self.getHook("GameStatsManager::isItemUnlocked"));
+     }
+ 
+     bool isItemUnlocked(UnlockType type, int key) {
+diff -ruN a/src/hacks/core/speedhack.cpp b/src/hacks/core/speedhack.cpp
+--- a/src/hacks/core/speedhack.cpp	2026-11-29 10:57:55.630656935 +0000
++++ b/src/hacks/core/speedhack.cpp	2026-11-29 10:57:55.642613754 +0000
+@@ -11,7 +11,7 @@
+ 
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Invisible").findHackByName("Speedhack");        
+-        hack.addHookPtr(self.getHook("cocos2d::CCScheduler::update").unwrap());
++        hack.addHookPtr(self.getHook("cocos2d::CCScheduler::update"));
+         hack.setCustomCheatingCheck([] {
+             auto& config = Config::get();
+             return (config.get<float>("invisible.speedhack::value", 1.f) != 1.f);
+diff -ruN a/src/hacks/core/speedhack_audio.cpp b/src/hacks/core/speedhack_audio.cpp
+--- a/src/hacks/core/speedhack_audio.cpp	2026-11-29 10:57:55.630691575 +0000
++++ b/src/hacks/core/speedhack_audio.cpp	2026-11-29 10:57:55.642973591 +0000
+@@ -20,7 +20,7 @@
+             }
+         });
+ 
+-        hack.addHookPtr(self.getHook("FMODAudioEngine::update").unwrap());
++        hack.addHookPtr(self.getHook("FMODAudioEngine::update"));
+     }
+ 
+     void update(float dt) {
+diff -ruN a/src/hacks/core/unlock_icons.cpp b/src/hacks/core/unlock_icons.cpp
+--- a/src/hacks/core/unlock_icons.cpp	2026-11-29 10:57:55.630725035 +0000
++++ b/src/hacks/core/unlock_icons.cpp	2026-11-29 10:57:55.642847782 +0000
+@@ -11,8 +11,8 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Core").findHackByName("Unlock Icons");       
+ 
+-        hack.addHookPtr(self.getHook("GameManager::isColorUnlocked").unwrap());
+-        hack.addHookPtr(self.getHook("GameManager::isIconUnlocked").unwrap());
++        hack.addHookPtr(self.getHook("GameManager::isColorUnlocked"));
++        hack.addHookPtr(self.getHook("GameManager::isIconUnlocked"));
+     }
+ 
+     bool isColorUnlocked(int key, UnlockType type) {
+@@ -29,7 +29,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Core").findHackByName("Unlock Icons");        
+      
+-        hack.addHookPtr(self.getHook("GameStatsManager::isStoreItemUnlocked").unwrap());
++        hack.addHookPtr(self.getHook("GameStatsManager::isStoreItemUnlocked"));
+     }
+     
+     bool isStoreItemUnlocked(int index) {
+diff -ruN a/src/hacks/cosmetic/accident_tower_click_fix.cpp b/src/hacks/cosmetic/accident_tower_click_fix.cpp
+--- a/src/hacks/cosmetic/accident_tower_click_fix.cpp	2026-11-29 10:57:55.630831390 +0000
++++ b/src/hacks/cosmetic/accident_tower_click_fix.cpp	2026-11-29 10:57:55.645554732 +0000
+@@ -12,7 +12,7 @@
+     static void onModify(auto& self) {
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("Accident \"The Tower\" Click");        
+-        hack.addHookPtr(self.getHook("LevelPage::onTheTower").unwrap());
++        hack.addHookPtr(self.getHook("LevelPage::onTheTower"));
+     }
+ 
+     void onTheTower(cocos2d::CCObject* sender) {
+@@ -29,8 +29,8 @@
+     static void onModify(auto& self) {
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("Accident \"The Tower\" Click");        
+-        hack.addHookPtr(self.getHook("LevelSelectLayer::onNext").unwrap());
+-        hack.addHookPtr(self.getHook("LevelSelectLayer::onPrev").unwrap());
++        hack.addHookPtr(self.getHook("LevelSelectLayer::onNext"));
++        hack.addHookPtr(self.getHook("LevelSelectLayer::onPrev"));
+     }
+ 
+     void onNext(cocos2d::CCObject* sender) {
+diff -ruN a/src/hacks/cosmetic/accurate_percentage.cpp b/src/hacks/cosmetic/accurate_percentage.cpp
+--- a/src/hacks/cosmetic/accurate_percentage.cpp	2026-11-29 10:57:55.630889535 +0000
++++ b/src/hacks/cosmetic/accurate_percentage.cpp	2026-11-29 10:57:55.645491527 +0000
+@@ -14,7 +14,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("Accurate Percentage");
+ 
+-        hack.addHookPtr(self.getHook("PlayLayer::updateProgressbar").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::updateProgressbar"));
+ 
+         hack.setCustomWindowImGui([
+             decimalsKey = hack.formatAdditionalSetting("demicals"),
+diff -ruN a/src/hacks/cosmetic/custom_dsp_pulse.cpp b/src/hacks/cosmetic/custom_dsp_pulse.cpp
+--- a/src/hacks/cosmetic/custom_dsp_pulse.cpp	2026-11-29 10:57:55.630925833 +0000
++++ b/src/hacks/cosmetic/custom_dsp_pulse.cpp	2026-11-29 10:57:55.646276297 +0000
+@@ -109,7 +109,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("Custom DSP Pulse");
+ 
+-        hack.addHookPtr(self.getHook("PlayLayer::updateVisibility").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::updateVisibility"));
+ 
+         hack.setHandler([](bool enabled) {
+             if (enabled) {
+diff -ruN a/src/hacks/cosmetic/fast_chest_open.cpp b/src/hacks/cosmetic/fast_chest_open.cpp
+--- a/src/hacks/cosmetic/fast_chest_open.cpp	2026-11-29 10:57:55.631027160 +0000
++++ b/src/hacks/cosmetic/fast_chest_open.cpp	2026-11-29 10:57:55.646930083 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("Fast Chest Open");        
+         
+-        hack.addHookPtr(self.getHook("RewardUnlockLayer::init").unwrap());
++        hack.addHookPtr(self.getHook("RewardUnlockLayer::init"));
+     }
+ 
+     bool init(int p0, RewardsPage *p1)
+diff -ruN a/src/hacks/cosmetic/fast_complete.cpp b/src/hacks/cosmetic/fast_complete.cpp
+--- a/src/hacks/cosmetic/fast_complete.cpp	2026-11-29 10:57:55.631060442 +0000
++++ b/src/hacks/cosmetic/fast_complete.cpp	2026-11-29 10:57:55.645623919 +0000
+@@ -25,7 +25,7 @@
+             popup->addConfigToggle("Very Fast", veryFastKey, false);
+         });
+         
+-        hack.addHookPtr(self.getHook("PlayLayer::showCompleteEffect").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::showCompleteEffect"));
+     }
+ 
+     void showCompleteEffect() {
+diff -ruN a/src/hacks/cosmetic/hide_achievements.cpp b/src/hacks/cosmetic/hide_achievements.cpp
+--- a/src/hacks/cosmetic/hide_achievements.cpp	2026-11-29 10:57:55.631093112 +0000
++++ b/src/hacks/cosmetic/hide_achievements.cpp	2026-11-29 10:57:55.645425186 +0000
+@@ -10,7 +10,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("Hide Achievements");        
+         
+-        hack.addHookPtr(self.getHook("AchievementNotifier::notifyAchievement").unwrap());
++        hack.addHookPtr(self.getHook("AchievementNotifier::notifyAchievement"));
+     }
+ 
+     void notifyAchievement(char const* title, char const* desc, char const* icon, bool quest) {}
+diff -ruN a/src/hacks/cosmetic/hide_complate_window.cpp b/src/hacks/cosmetic/hide_complate_window.cpp
+--- a/src/hacks/cosmetic/hide_complate_window.cpp	2026-11-29 10:57:55.631165698 +0000
++++ b/src/hacks/cosmetic/hide_complate_window.cpp	2026-11-29 10:57:55.644485751 +0000
+@@ -12,7 +12,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("Hide Complete Window");        
+         
+-        hack.addHookPtr(self.getHook("EndLevelLayer::showLayer").unwrap());
++        hack.addHookPtr(self.getHook("EndLevelLayer::showLayer"));
+     }
+ 
+     void showLayer(bool instant) {
+@@ -35,7 +35,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("Hide Complete Window");    
+         
+-        hack.addHookPtr(self.getHook("CurrencyRewardLayer::init").unwrap());
++        hack.addHookPtr(self.getHook("CurrencyRewardLayer::init"));
+     }
+ 
+     bool init(int p0, int p1, int p2, int p3, CurrencySpriteType p4, int p5, CurrencySpriteType p6, int p7, cocos2d::CCPoint p8, CurrencyRewardType p9, float p10, float p11) {
+diff -ruN a/src/hacks/cosmetic/hide_pause_button.cpp b/src/hacks/cosmetic/hide_pause_button.cpp
+--- a/src/hacks/cosmetic/hide_pause_button.cpp	2026-11-29 10:57:55.631199422 +0000
++++ b/src/hacks/cosmetic/hide_pause_button.cpp	2026-11-29 10:57:55.646001629 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("Hide Pause Button");        
+         
+-        hack.addHookPtr(self.getHook("UILayer::init").unwrap());
++        hack.addHookPtr(self.getHook("UILayer::init"));
+     }
+ 
+     bool init(GJBaseGameLayer *layer) {
+diff -ruN a/src/hacks/cosmetic/hide_pause_menu.cpp b/src/hacks/cosmetic/hide_pause_menu.cpp
+--- a/src/hacks/cosmetic/hide_pause_menu.cpp	2026-11-29 10:57:55.631235744 +0000
++++ b/src/hacks/cosmetic/hide_pause_menu.cpp	2026-11-29 10:57:55.645223970 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("Hide Pause Menu");  
+         
+-        hack.addHookPtr(self.getHook("PauseLayer::customSetup").unwrap());
++        hack.addHookPtr(self.getHook("PauseLayer::customSetup"));
+         hack.setHandler([](bool enabled) {
+             if (auto scene = cocos2d::CCScene::get()) {
+                 auto pauseLayer = scene->getChildByType<PauseLayer*>(0);
+diff -ruN a/src/hacks/cosmetic/hide_player.cpp b/src/hacks/cosmetic/hide_player.cpp
+--- a/src/hacks/cosmetic/hide_player.cpp	2026-11-29 10:57:55.631269330 +0000
++++ b/src/hacks/cosmetic/hide_player.cpp	2026-11-29 10:57:55.645805699 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("Hide Player");        
+         
+-        hack.addHookPtr(self.getHook("PlayerObject::toggleVisibility").unwrap());
++        hack.addHookPtr(self.getHook("PlayerObject::toggleVisibility"));
+     }
+ 
+     void toggleVisibility(bool visible) {
+diff -ruN a/src/hacks/cosmetic/mini_cube_icon.cpp b/src/hacks/cosmetic/mini_cube_icon.cpp
+--- a/src/hacks/cosmetic/mini_cube_icon.cpp	2026-11-29 10:57:55.631368338 +0000
++++ b/src/hacks/cosmetic/mini_cube_icon.cpp	2026-11-29 10:57:55.644423949 +0000
+@@ -12,8 +12,8 @@
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("Mini Cube Icon");        
+         
+         hack.setGameVariableID(GameVar::DefaultMiniIcon);
+-        hack.addHookPtr(self.getHook("PlayerObject::updatePlayerFrame").unwrap());
+-        hack.addHookPtr(self.getHook("PlayerObject::updatePlayerRollFrame").unwrap());
++        hack.addHookPtr(self.getHook("PlayerObject::updatePlayerFrame"));
++        hack.addHookPtr(self.getHook("PlayerObject::updatePlayerRollFrame"));
+     }
+ 
+     void updatePlayerFrame(int frame) {
+diff -ruN a/src/hacks/cosmetic/no_background_flash.cpp b/src/hacks/cosmetic/no_background_flash.cpp
+--- a/src/hacks/cosmetic/no_background_flash.cpp	2026-11-29 10:57:55.631424571 +0000
++++ b/src/hacks/cosmetic/no_background_flash.cpp	2026-11-29 10:57:55.643710616 +0000
+@@ -9,8 +9,8 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("No Background Flash");        
+         
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::lightningFlash").unwrap());
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::teleportPlayer").unwrap());
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::lightningFlash"));
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::teleportPlayer"));
+     }
+ 
+     void teleportPlayer(TeleportPortalObject *p0, PlayerObject *p1) {
+diff -ruN a/src/hacks/cosmetic/no_camera_move.cpp b/src/hacks/cosmetic/no_camera_move.cpp
+--- a/src/hacks/cosmetic/no_camera_move.cpp	2026-11-29 10:57:55.631457765 +0000
++++ b/src/hacks/cosmetic/no_camera_move.cpp	2026-11-29 10:57:55.646772988 +0000
+@@ -10,7 +10,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("No Camera Move");        
+         
+-        hack.addHookPtr(self.getHook("CameraTriggerGameObject::triggerObject").unwrap());
++        hack.addHookPtr(self.getHook("CameraTriggerGameObject::triggerObject"));
+     }
+ 
+     void triggerObject(GJBaseGameLayer *p0, int p1, const std::vector<int> *p2) {}
+diff -ruN a/src/hacks/cosmetic/no_camera_zoom.cpp b/src/hacks/cosmetic/no_camera_zoom.cpp
+--- a/src/hacks/cosmetic/no_camera_zoom.cpp	2026-11-29 10:57:55.631491344 +0000
++++ b/src/hacks/cosmetic/no_camera_zoom.cpp	2026-11-29 10:57:55.645940969 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("No Camera Zoom");        
+         
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::updateZoom").unwrap());
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::updateZoom"));
+     }
+ 
+     void updateZoom(float p0, float p1, int p2, float p3, int p4, int p5) {}
+diff -ruN a/src/hacks/cosmetic/no_dash_fire.cpp b/src/hacks/cosmetic/no_dash_fire.cpp
+--- a/src/hacks/cosmetic/no_dash_fire.cpp	2026-11-29 10:57:55.631525742 +0000
++++ b/src/hacks/cosmetic/no_dash_fire.cpp	2026-11-29 10:57:55.646833858 +0000
+@@ -10,8 +10,8 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("No Dash Fire");        
+         
+-        hack.addHookPtr(self.getHook("PlayerObject::startDashing").unwrap());
+-        hack.addHookPtr(self.getHook("PlayerObject::stopDashing").unwrap());
++        hack.addHookPtr(self.getHook("PlayerObject::startDashing"));
++        hack.addHookPtr(self.getHook("PlayerObject::stopDashing"));
+     }
+ 
+     void startDashing(DashRingObject *object) {
+diff -ruN a/src/hacks/cosmetic/no_effect_circles.cpp b/src/hacks/cosmetic/no_effect_circles.cpp
+--- a/src/hacks/cosmetic/no_effect_circles.cpp	2026-11-29 10:57:55.631557433 +0000
++++ b/src/hacks/cosmetic/no_effect_circles.cpp	2026-11-29 10:57:55.644173221 +0000
+@@ -10,7 +10,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("No Effect Circles");
+ 
+-        hack.addHookPtr(self.getHook("CCCircleWave::draw").unwrap());
++        hack.addHookPtr(self.getHook("CCCircleWave::draw"));
+     }
+ 
+     void draw() {}
+diff -ruN a/src/hacks/cosmetic/no_exit_dual_effect.cpp b/src/hacks/cosmetic/no_exit_dual_effect.cpp
+--- a/src/hacks/cosmetic/no_exit_dual_effect.cpp	2026-11-29 10:57:55.631590351 +0000
++++ b/src/hacks/cosmetic/no_exit_dual_effect.cpp	2026-11-29 10:57:55.645670576 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("No Exit Dual Effect");        
+         
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::playExitDualEffect").unwrap());
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::playExitDualEffect"));
+     }
+ 
+     void playExitDualEffect(PlayerObject *player) {}
+diff -ruN a/src/hacks/cosmetic/no_glow.cpp b/src/hacks/cosmetic/no_glow.cpp
+--- a/src/hacks/cosmetic/no_glow.cpp	2026-11-29 10:57:55.631622458 +0000
++++ b/src/hacks/cosmetic/no_glow.cpp	2026-11-29 10:57:55.646590106 +0000
+@@ -10,7 +10,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("No Glow");
+ 
+-        hack.addHookPtr(self.getHook("PlayLayer::addObject").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::addObject"));
+     }
+ 
+     void addObject(GameObject* obj) {
+diff -ruN a/src/hacks/cosmetic/no_mirror.cpp b/src/hacks/cosmetic/no_mirror.cpp
+--- a/src/hacks/cosmetic/no_mirror.cpp	2026-11-29 10:57:55.631658211 +0000
++++ b/src/hacks/cosmetic/no_mirror.cpp	2026-11-29 10:57:55.643835346 +0000
+@@ -10,7 +10,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("No Mirror");
+ 
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::canBeActivatedByPlayer").unwrap());
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::canBeActivatedByPlayer"));
+     }
+ 
+     bool canBeActivatedByPlayer(PlayerObject *p0, EffectGameObject *p1) {
+diff -ruN a/src/hacks/cosmetic/no_new_best_popup.cpp b/src/hacks/cosmetic/no_new_best_popup.cpp
+--- a/src/hacks/cosmetic/no_new_best_popup.cpp	2026-11-29 10:57:55.631690611 +0000
++++ b/src/hacks/cosmetic/no_new_best_popup.cpp	2026-11-29 10:57:55.646882176 +0000
+@@ -11,8 +11,8 @@
+     static void onModify(auto& self) {
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("No New Best Popup");
+-        hack.addHookPtr(self.getHook("PlayLayer::showNewBest").unwrap());
+-        hack.addHookPtr(self.getHook("PlayLayer::destroyPlayer").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::showNewBest"));
++        hack.addHookPtr(self.getHook("PlayLayer::destroyPlayer"));
+     }
+ 
+     void showNewBest(bool p0, int p1, int p2, bool p3, bool p4, bool p5) {
+diff -ruN a/src/hacks/cosmetic/no_orb_ring.cpp b/src/hacks/cosmetic/no_orb_ring.cpp
+--- a/src/hacks/cosmetic/no_orb_ring.cpp	2026-11-29 10:57:55.631723285 +0000
++++ b/src/hacks/cosmetic/no_orb_ring.cpp	2026-11-29 10:57:55.644044531 +0000
+@@ -10,7 +10,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("No Orb Ring");
+ 
+-        hack.addHookPtr(self.getHook("RingObject::spawnCircle").unwrap());
++        hack.addHookPtr(self.getHook("RingObject::spawnCircle"));
+     }
+ 
+     void spawnCircle() {}
+diff -ruN a/src/hacks/cosmetic/no_particles.cpp b/src/hacks/cosmetic/no_particles.cpp
+--- a/src/hacks/cosmetic/no_particles.cpp	2026-11-29 10:57:55.631756336 +0000
++++ b/src/hacks/cosmetic/no_particles.cpp	2026-11-29 10:57:55.645143132 +0000
+@@ -38,7 +38,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("No Particles");
+ 
+-        hack.addHookPtr(self.getHook("cocos2d::CCParticleSystemQuad::create").unwrap());
++        hack.addHookPtr(self.getHook("cocos2d::CCParticleSystemQuad::create"));
+ 
+         hack.setCustomWindowImGui([] {
+             auto& hackRef = GDH::Gui::get().getWindow("Cosmetic").findHackByName("No Particles");
+diff -ruN a/src/hacks/cosmetic/no_particles_classic.cpp b/src/hacks/cosmetic/no_particles_classic.cpp
+--- a/src/hacks/cosmetic/no_particles_classic.cpp	2026-11-29 10:57:55.631790322 +0000
++++ b/src/hacks/cosmetic/no_particles_classic.cpp	2026-11-29 10:57:55.646342035 +0000
+@@ -12,7 +12,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("No Particles Classic");
+ 
+-        hack.addHookPtr(self.getHook("cocos2d::CCParticleSystemQuad::draw").unwrap());
++        hack.addHookPtr(self.getHook("cocos2d::CCParticleSystemQuad::draw"));
+     }
+ 
+     void draw() {}
+diff -ruN a/src/hacks/cosmetic/no_portal_circle.cpp b/src/hacks/cosmetic/no_portal_circle.cpp
+--- a/src/hacks/cosmetic/no_portal_circle.cpp	2026-11-29 10:57:55.631823653 +0000
++++ b/src/hacks/cosmetic/no_portal_circle.cpp	2026-11-29 10:57:55.646701448 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("No Portal Circle");        
+         
+-        hack.addHookPtr(self.getHook("PlayerObject::spawnPortalCircle").unwrap());
++        hack.addHookPtr(self.getHook("PlayerObject::spawnPortalCircle"));
+     }
+ 
+     void spawnPortalCircle(cocos2d::ccColor3B color, float startRadius) {}
+diff -ruN a/src/hacks/cosmetic/no_portal_lighting.cpp b/src/hacks/cosmetic/no_portal_lighting.cpp
+--- a/src/hacks/cosmetic/no_portal_lighting.cpp	2026-11-29 10:57:55.631856097 +0000
++++ b/src/hacks/cosmetic/no_portal_lighting.cpp	2026-11-29 10:57:55.645876477 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("No Portal Lighting");        
+         
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::lightningFlash").unwrap());
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::lightningFlash"));
+     }
+ 
+     void lightningFlash(cocos2d::CCPoint from, cocos2d::CCPoint to, cocos2d::ccColor3B color, float lineWidth, float duration, int displacement, bool flash, float opacity) {
+diff -ruN a/src/hacks/cosmetic/no_robot_fire.cpp b/src/hacks/cosmetic/no_robot_fire.cpp
+--- a/src/hacks/cosmetic/no_robot_fire.cpp	2026-11-29 10:57:55.631891794 +0000
++++ b/src/hacks/cosmetic/no_robot_fire.cpp	2026-11-29 10:57:55.646520930 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("No Robot Fire");        
+         
+-        hack.addHookPtr(self.getHook("PlayerObject::toggleRobotMode").unwrap());
++        hack.addHookPtr(self.getHook("PlayerObject::toggleRobotMode"));
+     }
+ 
+     void toggleRobotMode(bool enable, bool noEffects) {
+diff -ruN a/src/hacks/cosmetic/no_shaders.cpp b/src/hacks/cosmetic/no_shaders.cpp
+--- a/src/hacks/cosmetic/no_shaders.cpp	2026-11-29 10:57:55.631926539 +0000
++++ b/src/hacks/cosmetic/no_shaders.cpp	2026-11-29 10:57:55.646138488 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("No Shaders");        
+         
+-        hack.addHookPtr(self.getHook("ShaderLayer::performCalculations").unwrap());
++        hack.addHookPtr(self.getHook("ShaderLayer::performCalculations"));
+     }
+ 
+     void performCalculations() {
+diff -ruN a/src/hacks/cosmetic/no_short_numbers.cpp b/src/hacks/cosmetic/no_short_numbers.cpp
+--- a/src/hacks/cosmetic/no_short_numbers.cpp	2026-11-29 10:57:55.631960867 +0000
++++ b/src/hacks/cosmetic/no_short_numbers.cpp	2026-11-29 10:57:55.645065472 +0000
+@@ -10,7 +10,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("No Short Numbers");        
+         
+-        hack.addHookPtr(self.getHook("GameToolbox::intToShortString").unwrap());
++        hack.addHookPtr(self.getHook("GameToolbox::intToShortString"));
+     }
+ 
+     static std::string intToShortString(int value) {
+diff -ruN a/src/hacks/cosmetic/no_spider_dash.cpp b/src/hacks/cosmetic/no_spider_dash.cpp
+--- a/src/hacks/cosmetic/no_spider_dash.cpp	2026-11-29 10:57:55.631993718 +0000
++++ b/src/hacks/cosmetic/no_spider_dash.cpp	2026-11-29 10:57:55.647025831 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("No Spider Dash");        
+         
+-        hack.addHookPtr(self.getHook("PlayerObject::playSpiderDashEffect").unwrap());
++        hack.addHookPtr(self.getHook("PlayerObject::playSpiderDashEffect"));
+     }
+ 
+     void playSpiderDashEffect(cocos2d::CCPoint from, cocos2d::CCPoint to) { }
+diff -ruN a/src/hacks/cosmetic/no_swing_fire.cpp b/src/hacks/cosmetic/no_swing_fire.cpp
+--- a/src/hacks/cosmetic/no_swing_fire.cpp	2026-11-29 10:57:55.632031737 +0000
++++ b/src/hacks/cosmetic/no_swing_fire.cpp	2026-11-29 10:57:55.645731148 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("No Swing Fire");        
+         
+-        hack.addHookPtr(self.getHook("PlayerObject::toggleSwingMode").unwrap());
++        hack.addHookPtr(self.getHook("PlayerObject::toggleSwingMode"));
+     }
+ 
+     void toggleSwingMode(bool enable, bool noEffects) {
+diff -ruN a/src/hacks/cosmetic/pulse_size.cpp b/src/hacks/cosmetic/pulse_size.cpp
+--- a/src/hacks/cosmetic/pulse_size.cpp	2026-11-29 10:57:55.632064184 +0000
++++ b/src/hacks/cosmetic/pulse_size.cpp	2026-11-29 10:57:55.646197230 +0000
+@@ -13,7 +13,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("Pulse Size");        
+ 
+-        hack.addHookPtr(self.getHook("PlayLayer::updateVisibility").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::updateVisibility"));
+ 
+         hack.setCustomWindowImGui([
+             multiplyKey = hack.formatAdditionalSetting("multiply"),
+diff -ruN a/src/hacks/cosmetic/rainbow_icons.cpp b/src/hacks/cosmetic/rainbow_icons.cpp
+--- a/src/hacks/cosmetic/rainbow_icons.cpp	2026-11-29 10:57:55.632096920 +0000
++++ b/src/hacks/cosmetic/rainbow_icons.cpp	2026-11-29 10:57:55.644103878 +0000
+@@ -14,7 +14,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("Rainbow Icon");
+ 
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::update").unwrap());
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::update"));
+ 
+         hack.setCustomWindowImGui([
+             hue_speed  = hack.formatAdditionalSetting("hue_speed"),
+diff -ruN a/src/hacks/cosmetic/show_total_attempts.cpp b/src/hacks/cosmetic/show_total_attempts.cpp
+--- a/src/hacks/cosmetic/show_total_attempts.cpp	2026-11-29 10:57:55.632134883 +0000
++++ b/src/hacks/cosmetic/show_total_attempts.cpp	2026-11-29 10:57:55.645344948 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("Show Total Attempts");        
+         
+-        hack.addHookPtr(self.getHook("PlayLayer::resetLevel").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::resetLevel"));
+     }
+ 
+     void resetLevel() {
+diff -ruN a/src/hacks/cosmetic/show_touches.cpp b/src/hacks/cosmetic/show_touches.cpp
+--- a/src/hacks/cosmetic/show_touches.cpp	2026-11-29 10:57:55.632176503 +0000
++++ b/src/hacks/cosmetic/show_touches.cpp	2026-11-29 10:57:55.646068037 +0000
+@@ -86,7 +86,7 @@
+     static void onModify(auto& self) {
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("Show Touches");
+-        hack.addHookPtr(self.getHook("cocos2d::CCEGLView::swapBuffers").unwrap());
++        hack.addHookPtr(self.getHook("cocos2d::CCEGLView::swapBuffers"));
+     }
+ 
+     void swapBuffers() override {
+@@ -101,7 +101,7 @@
+     static void onModify(auto& self) {
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("Show Touches");
+-        hack.addHookPtr(self.getHook("cocos2d::CCDirector::drawScene").unwrap());
++        hack.addHookPtr(self.getHook("cocos2d::CCDirector::drawScene"));
+     }
+ 
+     void drawScene() {
+@@ -115,7 +115,7 @@
+     static void onModify(auto& self) {
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("Show Touches");
+-        hack.addHookPtr(self.getHook("cocos2d::CCTouchDispatcher::touches").unwrap());
++        hack.addHookPtr(self.getHook("cocos2d::CCTouchDispatcher::touches"));
+     }
+ 
+     void touches(cocos2d::CCSet* pTouches, cocos2d::CCEvent* pEvent, unsigned int uIndex) {
+diff -ruN a/src/hacks/cosmetic/solid_wave_trail.cpp b/src/hacks/cosmetic/solid_wave_trail.cpp
+--- a/src/hacks/cosmetic/solid_wave_trail.cpp	2026-11-29 10:57:55.632211465 +0000
++++ b/src/hacks/cosmetic/solid_wave_trail.cpp	2026-11-29 10:57:55.646439992 +0000
+@@ -9,8 +9,8 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("Solid Wave Trail");        
+         
+-        hack.addHookPtr(self.getHook("PlayerObject::setupStreak").unwrap());
+-        hack.addHookPtr(self.getHook("PlayerObject::updateStreakBlend").unwrap());
++        hack.addHookPtr(self.getHook("PlayerObject::setupStreak"));
++        hack.addHookPtr(self.getHook("PlayerObject::updateStreakBlend"));
+     }
+ 
+     void setupStreak() {
+diff -ruN a/src/hacks/cosmetic/trail_always_off.cpp b/src/hacks/cosmetic/trail_always_off.cpp
+--- a/src/hacks/cosmetic/trail_always_off.cpp	2026-11-29 10:57:55.632244173 +0000
++++ b/src/hacks/cosmetic/trail_always_off.cpp	2026-11-29 10:57:55.644338929 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("Trail Always Off");        
+         
+-        hack.addHookPtr(self.getHook("PlayerObject::activateStreak").unwrap());
++        hack.addHookPtr(self.getHook("PlayerObject::activateStreak"));
+     }
+ 
+     void activateStreak() {
+diff -ruN a/src/hacks/cosmetic/trail_always_on.cpp b/src/hacks/cosmetic/trail_always_on.cpp
+--- a/src/hacks/cosmetic/trail_always_on.cpp	2026-11-29 10:57:55.632296000 +0000
++++ b/src/hacks/cosmetic/trail_always_on.cpp	2026-11-29 10:57:55.644277769 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("Trail Always On");        
+         
+-        hack.addHookPtr(self.getHook("cocos2d::CCMotionStreak::update").unwrap());
++        hack.addHookPtr(self.getHook("cocos2d::CCMotionStreak::update"));
+     }
+ 
+     void update(float delta) {
+diff -ruN a/src/hacks/cosmetic/trail_no_behind_wave.cpp b/src/hacks/cosmetic/trail_no_behind_wave.cpp
+--- a/src/hacks/cosmetic/trail_no_behind_wave.cpp	2026-11-29 10:57:55.632328995 +0000
++++ b/src/hacks/cosmetic/trail_no_behind_wave.cpp	2026-11-29 10:57:55.646638895 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("Trail No Behind Wave");        
+         
+-        hack.addHookPtr(self.getHook("PlayerObject::activateStreak").unwrap());
++        hack.addHookPtr(self.getHook("PlayerObject::activateStreak"));
+     }
+ 
+     void activateStreak() {
+diff -ruN a/src/hacks/cosmetic/wave_pulse_size.cpp b/src/hacks/cosmetic/wave_pulse_size.cpp
+--- a/src/hacks/cosmetic/wave_pulse_size.cpp	2026-11-29 10:57:55.632365643 +0000
++++ b/src/hacks/cosmetic/wave_pulse_size.cpp	2026-11-29 10:57:55.643893323 +0000
+@@ -13,7 +13,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Cosmetic").findHackByName("Wave Pulse Size"); 
+ 
+-        hack.addHookPtr(self.getHook("HardStreak::updateStroke").unwrap());
++        hack.addHookPtr(self.getHook("HardStreak::updateStroke"));
+ 
+         hack.setCustomWindowImGui([
+             multiplyKey = hack.formatAdditionalSetting("multiply"),
+diff -ruN a/src/hacks/creator/copy_hack.cpp b/src/hacks/creator/copy_hack.cpp
+--- a/src/hacks/creator/copy_hack.cpp	2026-11-29 10:57:55.632431543 +0000
++++ b/src/hacks/creator/copy_hack.cpp	2026-11-29 10:57:55.647542359 +0000
+@@ -9,8 +9,8 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Creator").findHackByName("Copy Hack");        
+         
+-        hack.addHookPtr(self.getHook("LevelInfoLayer::init").unwrap());
+-        hack.addHookPtr(self.getHook("LevelInfoLayer::levelDownloadFinished").unwrap());
++        hack.addHookPtr(self.getHook("LevelInfoLayer::init"));
++        hack.addHookPtr(self.getHook("LevelInfoLayer::levelDownloadFinished"));
+     }
+ 
+     bool init(GJGameLevel* level, bool challenge) {
+diff -ruN a/src/hacks/creator/custom_object_bypass.cpp b/src/hacks/creator/custom_object_bypass.cpp
+--- a/src/hacks/creator/custom_object_bypass.cpp	2026-11-29 10:57:55.632490237 +0000
++++ b/src/hacks/creator/custom_object_bypass.cpp	2026-11-29 10:57:55.647698894 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Creator").findHackByName("Custom Object Bypass");        
+         
+-        hack.addHookPtr(self.getHook("EditorUI::onNewCustomItem").unwrap());
++        hack.addHookPtr(self.getHook("EditorUI::onNewCustomItem"));
+     }
+ 
+     void onNewCustomItem(CCObject* sender) {        
+diff -ruN a/src/hacks/creator/free_scroll.cpp b/src/hacks/creator/free_scroll.cpp
+--- a/src/hacks/creator/free_scroll.cpp	2026-11-29 10:57:55.632556227 +0000
++++ b/src/hacks/creator/free_scroll.cpp	2026-11-29 10:57:55.647283642 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Creator").findHackByName("Free Scroll");        
+         
+-        hack.addHookPtr(self.getHook("EditorUI::constrainGameLayerPosition").unwrap());
++        hack.addHookPtr(self.getHook("EditorUI::constrainGameLayerPosition"));
+     }
+ 
+     void constrainGameLayerPosition(float width, float height) {}
+diff -ruN a/src/hacks/creator/hide_ui.cpp b/src/hacks/creator/hide_ui.cpp
+--- a/src/hacks/creator/hide_ui.cpp	2026-11-29 10:57:55.632588657 +0000
++++ b/src/hacks/creator/hide_ui.cpp	2026-11-29 10:57:55.647124574 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Creator").findHackByName("Hide UI");  
+         
+-        hack.addHookPtr(self.getHook("EditorUI::init").unwrap());
++        hack.addHookPtr(self.getHook("EditorUI::init"));
+         hack.setHandler([](bool enabled) {
+             if (auto LevelEditorLayer = LevelEditorLayer::get()) {
+                 auto EditorUILayer = LevelEditorLayer->m_editorUI;
+diff -ruN a/src/hacks/creator/level_edit.cpp b/src/hacks/creator/level_edit.cpp
+--- a/src/hacks/creator/level_edit.cpp	2026-11-29 10:57:55.632621076 +0000
++++ b/src/hacks/creator/level_edit.cpp	2026-11-29 10:57:55.647485761 +0000
+@@ -13,8 +13,8 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Creator").findHackByName("Level Edit");        
+         
+-        hack.addHookPtr(self.getHook("PauseLayer::customSetup").unwrap());
+-        hack.addHookPtr(self.getHook("PauseLayer::onTryEdit").unwrap());
++        hack.addHookPtr(self.getHook("PauseLayer::customSetup"));
++        hack.addHookPtr(self.getHook("PauseLayer::onTryEdit"));
+     }
+ 
+     void customSetup() {
+@@ -41,7 +41,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Creator").findHackByName("Level Edit");        
+         
+-        hack.addHookPtr(self.getHook("EditorUI::onSettings").unwrap());
++        hack.addHookPtr(self.getHook("EditorUI::onSettings"));
+     }
+ 
+     void onSettings(cocos2d::CCObject* sender) {
+@@ -59,7 +59,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Creator").findHackByName("Level Edit");        
+         
+-        hack.addHookPtr(self.getHook("EditorPauseLayer::init").unwrap());
++        hack.addHookPtr(self.getHook("EditorPauseLayer::init"));
+     }
+ 
+     bool init(LevelEditorLayer* p0) {
+@@ -79,7 +79,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Creator").findHackByName("Level Edit");        
+         
+-        hack.addHookPtr(self.getHook("LevelTools::verifyLevelIntegrity").unwrap());
++        hack.addHookPtr(self.getHook("LevelTools::verifyLevelIntegrity"));
+     }
+ 
+     static bool verifyLevelIntegrity(std::string p0, int p1) {
+diff -ruN a/src/hacks/creator/macro_buff.cpp b/src/hacks/creator/macro_buff.cpp
+--- a/src/hacks/creator/macro_buff.cpp	2026-11-29 10:57:55.632659115 +0000
++++ b/src/hacks/creator/macro_buff.cpp	2026-11-29 10:57:55.647880426 +0000
+@@ -11,7 +11,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Creator").findHackByName("Macro Buff");        
+         
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::processCommands").unwrap());
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::processCommands"));
+     }
+ 
+     struct Fields {
+@@ -129,7 +129,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Creator").findHackByName("Macro Buff");        
+         
+-        hack.addHookPtr(self.getHook("LevelEditorLayer::onPlaytest").unwrap());
++        hack.addHookPtr(self.getHook("LevelEditorLayer::onPlaytest"));
+     }
+ 
+     void onPlaytest() {
+diff -ruN a/src/hacks/creator/no_c_mark.cpp b/src/hacks/creator/no_c_mark.cpp
+--- a/src/hacks/creator/no_c_mark.cpp	2026-11-29 10:57:55.632692555 +0000
++++ b/src/hacks/creator/no_c_mark.cpp	2026-11-29 10:57:55.647806480 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Creator").findHackByName("No (C) Mark");        
+         
+-        hack.addHookPtr(self.getHook("EditLevelLayer::onShare").unwrap());
++        hack.addHookPtr(self.getHook("EditLevelLayer::onShare"));
+     }
+ 
+     void onShare(CCObject* sender) {
+diff -ruN a/src/hacks/creator/playtest_zoom_bypass.cpp b/src/hacks/creator/playtest_zoom_bypass.cpp
+--- a/src/hacks/creator/playtest_zoom_bypass.cpp	2026-11-29 10:57:55.632725822 +0000
++++ b/src/hacks/creator/playtest_zoom_bypass.cpp	2026-11-29 10:57:55.647759553 +0000
+@@ -11,7 +11,7 @@
+     static void onModify(auto& self) {
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Creator").findHackByName("Playtest Zoom Bypass");        
+-        hack.addHookPtr(self.getHook("LevelEditorLayer::onPlaytest").unwrap());
++        hack.addHookPtr(self.getHook("LevelEditorLayer::onPlaytest"));
+     }
+ 
+     void onPlaytest() {
+@@ -25,7 +25,7 @@
+     static void onModify(auto& self) {
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Creator").findHackByName("Playtest Zoom Bypass");        
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::updateZoom").unwrap());
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::updateZoom"));
+     }
+ 
+     void updateZoom(float zoom, float duration, int easing, float rate, int uniqueID, int controlID) {
+diff -ruN a/src/hacks/creator/reset_percent_on_save.cpp b/src/hacks/creator/reset_percent_on_save.cpp
+--- a/src/hacks/creator/reset_percent_on_save.cpp	2026-11-29 10:57:55.632757994 +0000
++++ b/src/hacks/creator/reset_percent_on_save.cpp	2026-11-29 10:57:55.647601814 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Creator").findHackByName("Reset Percent on Save");        
+         
+-        hack.addHookPtr(self.getHook("EditorPauseLayer::saveLevel").unwrap());
++        hack.addHookPtr(self.getHook("EditorPauseLayer::saveLevel"));
+     }
+ 
+     void saveLevel() {
+diff -ruN a/src/hacks/creator/smooth_editor_trail.cpp b/src/hacks/creator/smooth_editor_trail.cpp
+--- a/src/hacks/creator/smooth_editor_trail.cpp	2026-11-29 10:57:55.632790142 +0000
++++ b/src/hacks/creator/smooth_editor_trail.cpp	2026-11-29 10:57:55.647206438 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Creator").findHackByName("Smooth Editor Trail");        
+         
+-        hack.addHookPtr(self.getHook("LevelEditorLayer::postUpdate").unwrap());
++        hack.addHookPtr(self.getHook("LevelEditorLayer::postUpdate"));
+     }
+ 
+     void postUpdate(float dt) {
+diff -ruN a/src/hacks/creator/toolbox_button_bypass.cpp b/src/hacks/creator/toolbox_button_bypass.cpp
+--- a/src/hacks/creator/toolbox_button_bypass.cpp	2026-11-29 10:57:55.632823428 +0000
++++ b/src/hacks/creator/toolbox_button_bypass.cpp	2026-11-29 10:57:55.647434183 +0000
+@@ -9,8 +9,8 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Creator").findHackByName("Toolbox Button Bypass");        
+         
+-        hack.addHookPtr(self.getHook("EditorOptionsLayer::onButtonRows").unwrap());
+-        hack.addHookPtr(self.getHook("EditorOptionsLayer::onButtonsPerRow").unwrap());
++        hack.addHookPtr(self.getHook("EditorOptionsLayer::onButtonRows"));
++        hack.addHookPtr(self.getHook("EditorOptionsLayer::onButtonsPerRow"));
+     }
+ 
+     void onButtonRows(cocos2d::CCObject* sender)  {
+diff -ruN a/src/hacks/creator/verify_hack.cpp b/src/hacks/creator/verify_hack.cpp
+--- a/src/hacks/creator/verify_hack.cpp	2026-11-29 10:57:55.632856074 +0000
++++ b/src/hacks/creator/verify_hack.cpp	2026-11-29 10:57:55.647943580 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Creator").findHackByName("Verify Hack");        
+         
+-        hack.addHookPtr(self.getHook("EditLevelLayer::init").unwrap());
++        hack.addHookPtr(self.getHook("EditLevelLayer::init"));
+     }
+ 
+     bool init(GJGameLevel *gjgl) {
+diff -ruN a/src/hacks/creator/zoom_bypass.cpp b/src/hacks/creator/zoom_bypass.cpp
+--- a/src/hacks/creator/zoom_bypass.cpp	2026-11-29 10:57:55.632892085 +0000
++++ b/src/hacks/creator/zoom_bypass.cpp	2026-11-29 10:57:55.647651559 +0000
+@@ -14,12 +14,12 @@
+         (void) self.setHookPriority("EditorUI::zoomOut", geode::Priority::Early); 
+         (void) self.setHookPriority("EditorUI::scrollWheel", geode::Priority::Early); 
+         
+-        hack.addHookPtr(self.getHook("EditorUI::zoomIn").unwrap());
+-        hack.addHookPtr(self.getHook("EditorUI::zoomOut").unwrap());
+-        hack.addHookPtr(self.getHook("EditorUI::scrollWheel").unwrap());
++        hack.addHookPtr(self.getHook("EditorUI::zoomIn"));
++        hack.addHookPtr(self.getHook("EditorUI::zoomOut"));
++        hack.addHookPtr(self.getHook("EditorUI::scrollWheel"));
+         #elif defined(GEODE_IS_ANDROID)
+         (void) self.setHookPriority("EditorUI::zoomGameLayer", geode::Priority::Early); 
+-        hack.addHookPtr(self.getHook("EditorUI::zoomGameLayer").unwrap());
++        hack.addHookPtr(self.getHook("EditorUI::zoomGameLayer"));
+         #endif
+     }
+ 
+diff -ruN a/src/hacks/fps/heavy_ship.cpp b/src/hacks/fps/heavy_ship.cpp
+--- a/src/hacks/fps/heavy_ship.cpp	2026-11-29 10:57:55.632936805 +0000
++++ b/src/hacks/fps/heavy_ship.cpp	2026-11-29 10:57:55.648042016 +0000
+@@ -13,7 +13,7 @@
+     static void onModify(auto& self) {
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("FPS").findHackByName("Heavy Ship");
+-        hack.addHookPtr(self.getHook("PlayerObject::update").unwrap());
++        hack.addHookPtr(self.getHook("PlayerObject::update"));
+         hack.setCheating(true);
+     }
+ 
+diff -ruN a/src/hacks/fps/wave_assist.cpp b/src/hacks/fps/wave_assist.cpp
+--- a/src/hacks/fps/wave_assist.cpp	2026-11-29 10:57:55.633002893 +0000
++++ b/src/hacks/fps/wave_assist.cpp	2026-11-29 10:57:55.648123168 +0000
+@@ -21,9 +21,9 @@
+     static void onModify(auto& self) {
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("FPS").findHackByName("Wave Response");
+-        hack.addHookPtr(self.getHook("PlayerObject::pushButton").unwrap());
+-        hack.addHookPtr(self.getHook("PlayerObject::releaseButton").unwrap());
+-        hack.addHookPtr(self.getHook("PlayerObject::update").unwrap());
++        hack.addHookPtr(self.getHook("PlayerObject::pushButton"));
++        hack.addHookPtr(self.getHook("PlayerObject::releaseButton"));
++        hack.addHookPtr(self.getHook("PlayerObject::update"));
+     }
+ 
+     bool pushButton(PlayerButton button) {
+diff -ruN a/src/hacks/level/all_modes_platformer.cpp b/src/hacks/level/all_modes_platformer.cpp
+--- a/src/hacks/level/all_modes_platformer.cpp	2026-11-29 10:57:55.633066507 +0000
++++ b/src/hacks/level/all_modes_platformer.cpp	2026-11-29 10:57:55.648371045 +0000
+@@ -12,7 +12,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("All Modes Platformer");
+ 
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::collisionCheckObjects").unwrap());
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::collisionCheckObjects"));
+     }
+ 
+     void collisionCheckObjects(PlayerObject* object, std::vector<GameObject*>* objects, int objectCount, float dt) {
+diff -ruN a/src/hacks/level/anti_kick_bypass.cpp b/src/hacks/level/anti_kick_bypass.cpp
+--- a/src/hacks/level/anti_kick_bypass.cpp	2026-11-29 10:57:55.633130365 +0000
++++ b/src/hacks/level/anti_kick_bypass.cpp	2026-11-29 10:57:55.648695161 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Anti Kick Bypass");        
+         
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::shouldExitHackedLevel").unwrap());
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::shouldExitHackedLevel"));
+     }
+ 
+     bool shouldExitHackedLevel() { return false; }
+diff -ruN a/src/hacks/level/auto_clicker.cpp b/src/hacks/level/auto_clicker.cpp
+--- a/src/hacks/level/auto_clicker.cpp	2026-11-29 10:57:55.633168495 +0000
++++ b/src/hacks/level/auto_clicker.cpp	2026-11-29 10:57:55.648230590 +0000
+@@ -18,7 +18,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Autoclicker");        
+         
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::processQueuedButtons").unwrap());
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::processQueuedButtons"));
+         hack.setCustomWindowImGui([] {
+             ImGuiWidgetConfig::DragInt("##autoclicker::push_length", "level.autoclicker::push_length", 1.f, 1, INT_MAX, 4, "Push Length: %d");
+             ImGuiWidgetConfig::DragInt("##autoclicker::release_length", "level.autoclicker::release_length", 1.f, 1, INT_MAX, 4, "Release Length: %d");
+diff -ruN a/src/hacks/level/auto_deafen.cpp b/src/hacks/level/auto_deafen.cpp
+--- a/src/hacks/level/auto_deafen.cpp	2026-11-29 10:57:55.633201322 +0000
++++ b/src/hacks/level/auto_deafen.cpp	2026-11-29 10:57:55.650238133 +0000
+@@ -29,8 +29,8 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Auto Deafen");    
+         
+-        hack.addHookPtr(self.getHook("PlayLayer::updateProgressbar").unwrap());
+-        hack.addHookPtr(self.getHook("PlayLayer::pauseGame").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::updateProgressbar"));
++        hack.addHookPtr(self.getHook("PlayLayer::pauseGame"));
+ 
+         auto& kb = GDH::Keybinds::get();
+         auto& config = Config::get();
+diff -ruN a/src/hacks/level/auto_disable_shake.cpp b/src/hacks/level/auto_disable_shake.cpp
+--- a/src/hacks/level/auto_disable_shake.cpp	2026-11-29 10:57:55.633288826 +0000
++++ b/src/hacks/level/auto_disable_shake.cpp	2026-11-29 10:57:55.648744174 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Auto Disable Shake");        
+         
+-        hack.addHookPtr(self.getHook("LevelInfoLayer::init").unwrap());
++        hack.addHookPtr(self.getHook("LevelInfoLayer::init"));
+     }
+ 
+     bool init(GJGameLevel* level, bool challenge) {
+diff -ruN a/src/hacks/level/auto_kill.cpp b/src/hacks/level/auto_kill.cpp
+--- a/src/hacks/level/auto_kill.cpp	2026-11-29 10:57:55.633321998 +0000
++++ b/src/hacks/level/auto_kill.cpp	2026-11-29 10:57:55.648805026 +0000
+@@ -15,7 +15,7 @@
+         auto& hack = gui.getWindow("Level").findHackByName("Auto Kill");    
+         auto& config = Config::get();    
+         
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::update").unwrap());
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::update"));
+ 
+         hack.setCustomWindowImGui([&config]() {
+             ImGui::SetNextItemWidth(160.f);
+diff -ruN a/src/hacks/level/auto_ldm.cpp b/src/hacks/level/auto_ldm.cpp
+--- a/src/hacks/level/auto_ldm.cpp	2026-11-29 10:57:55.633356581 +0000
++++ b/src/hacks/level/auto_ldm.cpp	2026-11-29 10:57:55.649842497 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Auto LDM");        
+         
+-        hack.addHookPtr(self.getHook("LevelInfoLayer::init").unwrap());
++        hack.addHookPtr(self.getHook("LevelInfoLayer::init"));
+     }
+ 
+     bool init(GJGameLevel* level, bool challenge) {
+diff -ruN a/src/hacks/level/auto_pickup_coins.cpp b/src/hacks/level/auto_pickup_coins.cpp
+--- a/src/hacks/level/auto_pickup_coins.cpp	2026-11-29 10:57:55.633392006 +0000
++++ b/src/hacks/level/auto_pickup_coins.cpp	2026-11-29 10:57:55.649299731 +0000
+@@ -13,8 +13,8 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Auto Pickup Coins");        
+         
+-        hack.addHookPtr(self.getHook("PlayLayer::addObject").unwrap());
+-        hack.addHookPtr(self.getHook("PlayLayer::resetLevel").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::addObject"));
++        hack.addHookPtr(self.getHook("PlayLayer::resetLevel"));
+     }
+ 
+     void addObject(GameObject* obj) {
+diff -ruN a/src/hacks/level/auto_practice_mode.cpp b/src/hacks/level/auto_practice_mode.cpp
+--- a/src/hacks/level/auto_practice_mode.cpp	2026-11-29 10:57:55.633442337 +0000
++++ b/src/hacks/level/auto_practice_mode.cpp	2026-11-29 10:57:55.649559618 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Auto Practice Mode");        
+         
+-        hack.addHookPtr(self.getHook("PlayLayer::setupHasCompleted").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::setupHasCompleted"));
+     }
+ 
+     void setupHasCompleted() {
+diff -ruN a/src/hacks/level/auto_song_download.cpp b/src/hacks/level/auto_song_download.cpp
+--- a/src/hacks/level/auto_song_download.cpp	2026-11-29 10:57:55.633523204 +0000
++++ b/src/hacks/level/auto_song_download.cpp	2026-11-29 10:57:55.650034172 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Auto Song Download");        
+         
+-        hack.addHookPtr(self.getHook("LevelInfoLayer::init").unwrap());
++        hack.addHookPtr(self.getHook("LevelInfoLayer::init"));
+     }
+ 
+     bool init(GJGameLevel* p0, bool p1) {
+diff -ruN a/src/hacks/level/coins_in_practice.cpp b/src/hacks/level/coins_in_practice.cpp
+--- a/src/hacks/level/coins_in_practice.cpp	2026-11-29 10:57:55.633556131 +0000
++++ b/src/hacks/level/coins_in_practice.cpp	2026-11-29 10:57:55.648578642 +0000
+@@ -10,7 +10,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Coins In Practice");        
+         
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::collisionCheckObjects").unwrap());
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::collisionCheckObjects"));
+     }
+ 
+     void collisionCheckObjects(PlayerObject* player, std::vector<GameObject*>* sectionObjects, int objectCount, float dt) {
+diff -ruN a/src/hacks/level/force_platformer.cpp b/src/hacks/level/force_platformer.cpp
+--- a/src/hacks/level/force_platformer.cpp	2026-11-29 10:57:55.633656589 +0000
++++ b/src/hacks/level/force_platformer.cpp	2026-11-29 10:57:55.650719250 +0000
+@@ -10,7 +10,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Force Platformer");        
+         
+-        hack.addHookPtr(self.getHook("PlayLayer::init").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::init"));
+     }
+ 
+     bool init(GJGameLevel* level, bool dontCreateObjects) {
+diff -ruN a/src/hacks/level/frame_extrapolation.cpp b/src/hacks/level/frame_extrapolation.cpp
+--- a/src/hacks/level/frame_extrapolation.cpp	2026-11-29 10:57:55.633690152 +0000
++++ b/src/hacks/level/frame_extrapolation.cpp	2026-11-29 10:57:55.648454403 +0000
+@@ -12,9 +12,9 @@
+     static void onModify(auto& self) {
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Frame Extrapolation");
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::getModifiedDelta").unwrap());
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::update").unwrap());
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::updateCamera").unwrap());
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::getModifiedDelta"));
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::update"));
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::updateCamera"));
+     }
+ 
+     struct Fields {
+diff -ruN a/src/hacks/level/frame_stepper.cpp b/src/hacks/level/frame_stepper.cpp
+--- a/src/hacks/level/frame_stepper.cpp	2026-11-29 10:57:55.633725931 +0000
++++ b/src/hacks/level/frame_stepper.cpp	2026-11-29 10:57:55.649910970 +0000
+@@ -38,7 +38,7 @@
+ 
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Frame Stepper");
+-        hack.addHookPtr(self.getHook("cocos2d::CCScheduler::update").unwrap());
++        hack.addHookPtr(self.getHook("cocos2d::CCScheduler::update"));
+ 
+         hack.setHandler([](bool enabled) {
+             if (enabled) {
+@@ -196,8 +196,8 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Frame Stepper");
+         
+-        hack.addHookPtr(self.getHook("PlayLayer::updateAttempts").unwrap());
+-        hack.addHookPtr(self.getHook("PlayLayer::resetLevel").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::updateAttempts"));
++        hack.addHookPtr(self.getHook("PlayLayer::resetLevel"));
+     }
+ 
+     bool init(GJGameLevel* level, bool dontCreateObjects) {
+diff -ruN a/src/hacks/level/hitbox_multipler.cpp b/src/hacks/level/hitbox_multipler.cpp
+--- a/src/hacks/level/hitbox_multipler.cpp	2026-11-29 10:57:55.633824799 +0000
++++ b/src/hacks/level/hitbox_multipler.cpp	2026-11-29 10:57:55.649694929 +0000
+@@ -35,8 +35,8 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Hitbox Multiplier");
+         
+-        hack.addHookPtr(self.getHook("GameObject::getObjectRect").unwrap());
+-        hack.addHookPtr(self.getHook("GameObject::updateOrientedBox").unwrap());
++        hack.addHookPtr(self.getHook("GameObject::getObjectRect"));
++        hack.addHookPtr(self.getHook("GameObject::updateOrientedBox"));
+ 
+         hack.setCustomWindowImGui([
+             pKey = hack.formatAdditionalSetting("player"),
+diff -ruN a/src/hacks/level/ignore_esc.cpp b/src/hacks/level/ignore_esc.cpp
+--- a/src/hacks/level/ignore_esc.cpp	2026-11-29 10:57:55.633859769 +0000
++++ b/src/hacks/level/ignore_esc.cpp	2026-11-29 10:57:55.648929380 +0000
+@@ -10,7 +10,7 @@
+         auto& hack = gui.getWindow("Level").findHackByName("Ignore ESC");  
+         
+         (void) self.setHookPriority("PauseLayer::onQuit", Priority::VeryLate); 
+-        hack.addHookPtr(self.getHook("PauseLayer::onQuit").unwrap());
++        hack.addHookPtr(self.getHook("PauseLayer::onQuit"));
+     }
+     
+     void onQuit(cocos2d::CCObject* sender) {}
+diff -ruN a/src/hacks/level/instant_complete.cpp b/src/hacks/level/instant_complete.cpp
+--- a/src/hacks/level/instant_complete.cpp	2026-11-29 10:57:55.633891732 +0000
++++ b/src/hacks/level/instant_complete.cpp	2026-11-29 10:57:55.650370254 +0000
+@@ -11,7 +11,7 @@
+         auto& hack = gui.getWindow("Level").findHackByName("Instant Complete");        
+         
+         (void) self.setHookPriority("PlayLayer::resetLevel", Priority::Late); 
+-        hack.addHookPtr(self.getHook("PlayLayer::resetLevel").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::resetLevel"));
+     }
+ 
+     void resetLevel() {
+diff -ruN a/src/hacks/level/jump_hack.cpp b/src/hacks/level/jump_hack.cpp
+--- a/src/hacks/level/jump_hack.cpp	2026-11-29 10:57:55.633925413 +0000
++++ b/src/hacks/level/jump_hack.cpp	2026-11-29 10:57:55.650820381 +0000
+@@ -9,7 +9,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Jump Hack");        
+         
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::update").unwrap());
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::update"));
+     }
+ 
+     void update(float dt) {
+diff -ruN a/src/hacks/level/layout_mode.cpp b/src/hacks/level/layout_mode.cpp
+--- a/src/hacks/level/layout_mode.cpp	2026-11-29 10:57:55.633965149 +0000
++++ b/src/hacks/level/layout_mode.cpp	2026-11-29 10:57:55.649613396 +0000
+@@ -70,7 +70,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Layout Mode");        
+         
+-        hack.addHookPtr(self.getHook("PlayLayer::addObject").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::addObject"));
+     }
+ 
+     void addObject(GameObject* obj) {
+@@ -97,7 +97,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Layout Mode");        
+         
+-        hack.addHookPtr(self.getHook("GameObject::addGlow").unwrap());
++        hack.addHookPtr(self.getHook("GameObject::addGlow"));
+     }
+ 
+     void addGlow(std::string p0) {
+@@ -121,7 +121,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Layout Mode");        
+         
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::updateColor").unwrap());
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::updateColor"));
+     }
+ 
+     void updateColor(cocos2d::ccColor3B& color, float fadeTime, int colorID, bool blending, float opacity, cocos2d::ccHSVValue& copyHSV, int colorIDToCopy, bool copyOpacity, EffectGameObject* callerObject, int unk1, int unk2)
+diff -ruN a/src/hacks/level/menu_gameplay.cpp b/src/hacks/level/menu_gameplay.cpp
+--- a/src/hacks/level/menu_gameplay.cpp	2026-11-29 10:57:55.634003569 +0000
++++ b/src/hacks/level/menu_gameplay.cpp	2026-11-29 10:57:55.650106916 +0000
+@@ -13,10 +13,10 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Menu Gameplay");        
+         
+-        hack.addHookPtr(self.getHook("MenuGameLayer::tryJump").unwrap());
+-        hack.addHookPtr(self.getHook("MenuGameLayer::update").unwrap());
+-        hack.addHookPtr(self.getHook("MenuGameLayer::ccTouchBegan").unwrap());
+-        hack.addHookPtr(self.getHook("MenuGameLayer::resetPlayer").unwrap());
++        hack.addHookPtr(self.getHook("MenuGameLayer::tryJump"));
++        hack.addHookPtr(self.getHook("MenuGameLayer::update"));
++        hack.addHookPtr(self.getHook("MenuGameLayer::ccTouchBegan"));
++        hack.addHookPtr(self.getHook("MenuGameLayer::resetPlayer"));
+     }
+ 
+     void tryJump(float dt) {}
+@@ -59,7 +59,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Menu Gameplay");        
+         
+-        hack.addHookPtr(self.getHook("cocos2d::CCTouchDispatcher::touches").unwrap());
++        hack.addHookPtr(self.getHook("cocos2d::CCTouchDispatcher::touches"));
+     }
+ 
+     void touches(CCSet* touches, CCEvent* event, unsigned int type) {
+diff -ruN a/src/hacks/level/pause_during_complete.cpp b/src/hacks/level/pause_during_complete.cpp
+--- a/src/hacks/level/pause_during_complete.cpp	2026-11-29 10:57:55.634035602 +0000
++++ b/src/hacks/level/pause_during_complete.cpp	2026-11-29 10:57:55.650768219 +0000
+@@ -9,10 +9,10 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Pause During Complete");
+ 
+-        hack.addHookPtr(self.getHook("PlayLayer::pauseGame").unwrap());
+-        hack.addHookPtr(self.getHook("PlayLayer::resetLevel").unwrap());
+-        hack.addHookPtr(self.getHook("PlayLayer::playEndAnimationToPos").unwrap());
+-        hack.addHookPtr(self.getHook("PlayLayer::playPlatformerEndAnimationToPos").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::pauseGame"));
++        hack.addHookPtr(self.getHook("PlayLayer::resetLevel"));
++        hack.addHookPtr(self.getHook("PlayLayer::playEndAnimationToPos"));
++        hack.addHookPtr(self.getHook("PlayLayer::playPlatformerEndAnimationToPos"));
+     }
+ 
+     void pauseGame(bool unfocused) {
+diff -ruN a/src/hacks/level/practiceFix.cpp b/src/hacks/level/practiceFix.cpp
+--- a/src/hacks/level/practiceFix.cpp	2026-11-29 10:57:55.634068612 +0000
++++ b/src/hacks/level/practiceFix.cpp	2026-11-29 10:57:55.649760944 +0000
+@@ -24,10 +24,10 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Practice Fix");        
+         
+-        hack.addHookPtr(self.getHook("PlayLayer::createCheckpoint").unwrap());
+-        // hack.addHookPtr(self.getHook("PlayLayer::removeCheckpoint").unwrap());
+-        hack.addHookPtr(self.getHook("PlayLayer::loadFromCheckpoint").unwrap());
+-        hack.addHookPtr(self.getHook("PlayLayer::resetLevel").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::createCheckpoint"));
++        // hack.addHookPtr(self.getHook("PlayLayer::removeCheckpoint"));
++        hack.addHookPtr(self.getHook("PlayLayer::loadFromCheckpoint"));
++        hack.addHookPtr(self.getHook("PlayLayer::resetLevel"));
+     }
+ 
+     CheckpointObject* createCheckpoint() {
+@@ -152,7 +152,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Practice Fix");        
+         
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::handleButton").unwrap());
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::handleButton"));
+         (void) self.setHookPriority("GJBaseGameLayer::handleButton", geode::Priority::Late); 
+     }
+ 
+diff -ruN a/src/hacks/level/respawn_lag_fix.cpp b/src/hacks/level/respawn_lag_fix.cpp
+--- a/src/hacks/level/respawn_lag_fix.cpp	2026-11-29 10:57:55.634102452 +0000
++++ b/src/hacks/level/respawn_lag_fix.cpp	2026-11-29 10:57:55.649195430 +0000
+@@ -12,7 +12,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Respawn Lag Fix");  
+ 
+-        hack.addHookPtr(self.getHook("PlayLayer::resetLevel").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::resetLevel"));
+         
+         hack.setCustomWindowImGui([
+             delay = hack.formatAdditionalSetting("delay")
+diff -ruN a/src/hacks/level/respawn_time.cpp b/src/hacks/level/respawn_time.cpp
+--- a/src/hacks/level/respawn_time.cpp	2026-11-29 10:57:55.634134992 +0000
++++ b/src/hacks/level/respawn_time.cpp	2026-11-29 10:57:55.649377120 +0000
+@@ -25,7 +25,7 @@
+             popup->addConfigFloatInput("Delay (seconds)", delayKey, 0.01f, FLT_MAX, 1.f);
+         });
+ 
+-        hack.addHookPtr(self.getHook("PlayLayer::destroyPlayer").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::destroyPlayer"));
+     }
+ 
+     void destroyPlayer(PlayerObject* player, GameObject* obj) {
+diff -ruN a/src/hacks/level/ship_copter.cpp b/src/hacks/level/ship_copter.cpp
+--- a/src/hacks/level/ship_copter.cpp	2026-11-29 10:57:55.634203792 +0000
++++ b/src/hacks/level/ship_copter.cpp	2026-11-29 10:57:55.649984731 +0000
+@@ -12,8 +12,8 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Shipcopter");
+ 
+-        hack.addHookPtr(self.getHook("PlayerObject::pushButton").unwrap());
+-        hack.addHookPtr(self.getHook("PlayerObject::releaseButton").unwrap());
++        hack.addHookPtr(self.getHook("PlayerObject::pushButton"));
++        hack.addHookPtr(self.getHook("PlayerObject::releaseButton"));
+         hack.setCheating(true);
+     }
+ 
+@@ -57,7 +57,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Shipcopter");
+ 
+-        hack.addHookPtr(self.getHook("PlayLayer::resetLevel").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::resetLevel"));
+     }
+ 
+     void resetLevel() {
+diff -ruN a/src/hacks/level/show_trajectory.cpp b/src/hacks/level/show_trajectory.cpp
+--- a/src/hacks/level/show_trajectory.cpp	2026-11-29 10:57:55.634287705 +0000
++++ b/src/hacks/level/show_trajectory.cpp	2026-11-29 10:57:55.650567530 +0000
+@@ -201,8 +201,8 @@
+         auto& hack = gui.getWindow("Level").findHackByName("Show Trajectory");       
+ 
+         (void) self.setHookPriority("PlayLayer::destroyPlayer", -50); 
+-        hack.addHookPtr(self.getHook("PlayLayer::destroyPlayer").unwrap());
+-        hack.addHookPtr(self.getHook("PlayLayer::playEndAnimationToPos").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::destroyPlayer"));
++        hack.addHookPtr(self.getHook("PlayLayer::playEndAnimationToPos"));
+     }
+ 
+     bool init(GJGameLevel* level, bool dontCreateObjects) {
+@@ -237,10 +237,10 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Show Trajectory");       
+ 
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::canBeActivatedByPlayer").unwrap());
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::collisionCheckObjects").unwrap());
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::flipGravity").unwrap());
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::playerTouchedRing").unwrap());
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::canBeActivatedByPlayer"));
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::collisionCheckObjects"));
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::flipGravity"));
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::playerTouchedRing"));
+     }
+ 
+     void updateCamera(float dt) {
+@@ -343,11 +343,11 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Show Trajectory");       
+ 
+-        hack.addHookPtr(self.getHook("PlayerObject::update").unwrap());
+-        hack.addHookPtr(self.getHook("PlayerObject::stopDashing").unwrap());
+-        hack.addHookPtr(self.getHook("PlayerObject::playSpiderDashEffect").unwrap());
+-        hack.addHookPtr(self.getHook("PlayerObject::ringJump").unwrap());
+-        hack.addHookPtr(self.getHook("PlayerObject::incrementJumps").unwrap());
++        hack.addHookPtr(self.getHook("PlayerObject::update"));
++        hack.addHookPtr(self.getHook("PlayerObject::stopDashing"));
++        hack.addHookPtr(self.getHook("PlayerObject::playSpiderDashEffect"));
++        hack.addHookPtr(self.getHook("PlayerObject::ringJump"));
++        hack.addHookPtr(self.getHook("PlayerObject::incrementJumps"));
+     }
+ 
+     void update(float dt) {
+@@ -392,7 +392,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Show Trajectory");       
+ 
+-        hack.addHookPtr(self.getHook("EffectGameObject::triggerObject").unwrap());
++        hack.addHookPtr(self.getHook("EffectGameObject::triggerObject"));
+     }
+ 
+     void triggerObject(GJBaseGameLayer* layer, int uniqueID, const std::vector<int>* remapKeys) {
+@@ -406,7 +406,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Show Trajectory");       
+ 
+-        hack.addHookPtr(self.getHook("GameObject::playShineEffect").unwrap());
++        hack.addHookPtr(self.getHook("GameObject::playShineEffect"));
+     }
+ 
+     void playShineEffect() {
+@@ -420,7 +420,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Show Trajectory");       
+ 
+-        hack.addHookPtr(self.getHook("HardStreak::addPoint").unwrap());
++        hack.addHookPtr(self.getHook("HardStreak::addPoint"));
+     }
+ 
+     void addPoint(cocos2d::CCPoint point) {
+diff -ruN a/src/hacks/level/smart_startpos.cpp b/src/hacks/level/smart_startpos.cpp
+--- a/src/hacks/level/smart_startpos.cpp	2026-11-29 10:57:55.634329020 +0000
++++ b/src/hacks/level/smart_startpos.cpp	2026-11-29 10:57:55.650648562 +0000
+@@ -19,8 +19,8 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Smart Startpos");        
+         
+-        hack.addHookPtr(self.getHook("PlayLayer::resetLevel").unwrap());
+-        hack.addHookPtr(self.getHook("PlayLayer::addObject").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::resetLevel"));
++        hack.addHookPtr(self.getHook("PlayLayer::addObject"));
+ 
+         hack.setCustomWindowImGui([
+             gravityPortals = hack.formatAdditionalSetting("gravityPortals"),
+diff -ruN a/src/hacks/level/startpos_switcher.cpp b/src/hacks/level/startpos_switcher.cpp
+--- a/src/hacks/level/startpos_switcher.cpp	2026-11-29 10:57:55.634366750 +0000
++++ b/src/hacks/level/startpos_switcher.cpp	2026-11-29 10:57:55.649025521 +0000
+@@ -53,8 +53,8 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Startpos Switcher");
+ 
+-        hack.addHookPtr(self.getHook("PlayLayer::addObject").unwrap());
+-        hack.addHookPtr(self.getHook("PlayLayer::createObjectsFromSetupFinished").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::addObject"));
++        hack.addHookPtr(self.getHook("PlayLayer::createObjectsFromSetupFinished"));
+ 
+         hack.setCustomWindowImGui([
+             resetCamera_key = hack.formatAdditionalSetting("reset_camera"),
+diff -ruN a/src/hacks/level/stop_triggers_on_death.cpp b/src/hacks/level/stop_triggers_on_death.cpp
+--- a/src/hacks/level/stop_triggers_on_death.cpp	2026-11-29 10:57:55.634420129 +0000
++++ b/src/hacks/level/stop_triggers_on_death.cpp	2026-11-29 10:57:55.648631641 +0000
+@@ -11,7 +11,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Stop Triggers On Death");
+ 
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::update").unwrap());
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::update"));
+     }
+ 
+     void update(float dt) {
+diff -ruN a/src/hacks/level/straight_fly_bot.cpp b/src/hacks/level/straight_fly_bot.cpp
+--- a/src/hacks/level/straight_fly_bot.cpp	2026-11-29 10:57:55.634454462 +0000
++++ b/src/hacks/level/straight_fly_bot.cpp	2026-11-29 10:57:55.650493683 +0000
+@@ -23,8 +23,8 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Straight Fly Bot");        
+         
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::processQueuedButtons").unwrap());
+-        hack.addHookPtr(self.getHook("GJBaseGameLayer::teleportPlayer").unwrap());
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::processQueuedButtons"));
++        hack.addHookPtr(self.getHook("GJBaseGameLayer::teleportPlayer"));
+ 
+         hack.setCustomWindowImGui([] {
+             ImGuiWidgetConfig::DragFloat("##straightfly_bot::accuracy", "level.straightfly_bot::accuracy", 1.f, 0.f, 100.f, 40.f, "Y Accuracy: %.1f");
+diff -ruN a/src/hacks/level/watch_replay.cpp b/src/hacks/level/watch_replay.cpp
+--- a/src/hacks/level/watch_replay.cpp	2026-11-29 10:57:55.634490907 +0000
++++ b/src/hacks/level/watch_replay.cpp	2026-11-29 10:57:55.650424156 +0000
+@@ -156,7 +156,7 @@
+             gui.getWindow("Level").findHackByName("Watch Replay");
+ 
+         hack.addHookPtr(
+-            self.getHook("EndLevelLayer::showLayer").unwrap()
++            self.getHook("EndLevelLayer::showLayer")
+         );
+     }
+ 
+diff -ruN a/src/hacks/level/zero_percent_practice.cpp b/src/hacks/level/zero_percent_practice.cpp
+--- a/src/hacks/level/zero_percent_practice.cpp	2026-11-29 10:57:55.634524850 +0000
++++ b/src/hacks/level/zero_percent_practice.cpp	2026-11-29 10:57:55.648517807 +0000
+@@ -14,7 +14,7 @@
+         auto& gui = GDH::Gui::get();
+         auto& hack = gui.getWindow("Level").findHackByName("Zero Practice Complete");        
+         
+-        hack.addHookPtr(self.getHook("PlayLayer::levelComplete").unwrap());
++        hack.addHookPtr(self.getHook("PlayLayer::levelComplete"));
+     }
+ 
+     void resetLevel() {
