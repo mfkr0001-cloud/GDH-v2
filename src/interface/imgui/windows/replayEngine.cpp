@@ -315,7 +315,7 @@ void drawRecorderInterface() {
 
     if (!presetFiles.empty()) {
         for (const auto& path : presetFiles) {
-            std::string name = path.stem().string();
+           std::string name = std::filesystem::path(path.string()).stem().string();
 
             if (ImGuiH::Button(name.c_str())) {
                 customPresetName = name;
