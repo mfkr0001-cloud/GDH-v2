@@ -1,4 +1,5 @@
 #include <Geode/Geode.hpp>
+#include <string>
 #include <Geode/modify/GameToolbox.hpp>
 #include "../../core/gui.hpp"
 
@@ -12,7 +13,7 @@ class $modify(NoShortNumbersGameToolbox, GameToolbox) {
         hack.addHookPtr(self.getHook("GameToolbox::intToShortString").unwrap());
     }
 
-    static gd::string intToShortString(int value) {
+    static std::string intToShortString(int value) {
         return fmt::format("{}", value);
     }
 };
