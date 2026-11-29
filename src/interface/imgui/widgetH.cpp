@@ -1,3 +1,4 @@
+#include <asp/fs.hpp>
 #include "imgui.h"
 #include "widgetH.hpp"
 #include <imgui_internal.h>
@@ -232,7 +233,7 @@ namespace ImGuiH {
             json["native"][name] = { color.x, color.y, color.z, color.w };
         }
 
-        std::ofstream outFile(themeFilePath);
+        std::ofstream outFile(themeFilePath.string());
         if (outFile.is_open()) {
             outFile << json.dump(4);
             outFile.close();
@@ -240,7 +241,7 @@ namespace ImGuiH {
     }
 
     void LoadTheme() {
-        std::ifstream inFile(themeFilePath);
+        std::ifstream inFile(themeFilePath.string());
         if (!inFile.is_open()) return;
         
         std::string file_contents((std::istreambuf_iterator<char>(inFile)), std::istreambuf_iterator<char>());
@@ -487,7 +488,7 @@ namespace ImGuiH {
                         }
 
                         std::error_code ec;
-                        std::filesystem::copy_file(selectedPath, themeFilePath, std::filesystem::copy_options::overwrite_existing, ec);
+                        asp::fs::copy_file(selectedPath, themeFilePath, asp::fs::copy_options::overwrite_existing, ec);
                         if (ec) {
                             AddPopup("Failed to copy theme file");
                             return;
@@ -522,7 +523,7 @@ namespace ImGuiH {
                         }
 
                         std::error_code ec;
-                        std::filesystem::copy_file(themeFilePath, selectedPath, std::filesystem::copy_options::overwrite_existing, ec);
+                        asp::fs::copy_file(themeFilePath, selectedPath, asp::fs::copy_options::overwrite_existing, ec);
                         if (ec) {
                             AddPopup("Failed to export theme file");
                             return;
