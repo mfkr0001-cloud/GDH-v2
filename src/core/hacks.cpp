@@ -87,9 +87,23 @@ void Hack::setHandler(geode::Function<void(bool)> func) {
 } 
 
 void Hack::addHookPtr(geode::Hook* ptr) { 
+    if (!ptr) return;
+
     auto& config = Config::get();
     m_hooksPtr.insert(ptr);
     (void)ptr->setAutoEnable(config.get(m_ID, false));
+}
+
+void Hack::addHookPtr(geode::Result<geode::Hook*> hook) {
+    if (hook.isErr()) {
+        geode::log::warn(
+            "[GDH] {}: hook not available, skipping ({})",
+            m_ID, hook.unwrapErr()
+        );
+        return;
+    }
+
+    addHookPtr(hook.unwrap());
 }
 
 void Hack::enableHooks(bool state) {
