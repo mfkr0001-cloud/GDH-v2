@@ -1,5 +1,6 @@
 #pragma once
 #include <Geode/Geode.hpp>
+#include <asp/fs.hpp>
 #include <fmod.hpp>
 #include <vector>
 #include <mutex>
@@ -20,7 +21,7 @@ namespace GDH {
         
         void wait_for_audio(double dt);
 
-        void save_to_wav(const std::filesystem::path& filename);
+        void save_to_wav(const asp::fs::Path& filename);
 
         bool is_recording = false;
         std::string audio_name = "audio.wav";
