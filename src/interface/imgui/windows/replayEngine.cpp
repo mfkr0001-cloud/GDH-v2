@@ -286,7 +286,7 @@ void drawRecorderInterface() {
     ImGui::SameLine();
     
     if (ImGuiH::Button("Save Preset") && !customPresetName.empty()) {
-        asp::fs::create_directories(getFolderPresetsPath());
+       std::filesystem::create_directories(std::filesystem::path(getFolderPresetsPath().string()));
         auto path = getFolderPresetsPath() / (customPresetName + ".preset");
         savePreset(path, recorder);
         presetsNeedRefresh = true;
