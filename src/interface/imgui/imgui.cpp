@@ -7,6 +7,7 @@
 #include "layout.hpp"
 #ifdef GEODE_IS_ANDROID
 #include "../cocos/overlay_button.hpp"
+#include "../cocos/hacks_layer.hpp"
 #endif
 
 #include "widgetH.hpp"
@@ -103,6 +104,32 @@ void onClose() {
 
 void ToggleUI()
 {
+#ifdef GEODE_IS_ANDROID
+    const bool mobileView = Config::get().get<bool>("ui.mobile_view", true);
+    if (mobileView) {
+        if (HacksLayer::isOpened()) {
+            HacksLayer::get()->onClose(nullptr);
+        } else {
+            // Close the ImGui view cleanly before opening the Cocos mobile view.
+            if (g_show || g_isAnimating) {
+                g_show = false;
+                g_isAnimating = false;
+                ImGui::GetStyle().Alpha = 1.0f;
+                onClose();
+            }
+            HacksLayer::get()->show();
+        }
+        return;
+    }
+
+    // If the user switched to PC View while the Cocos popup was open,
+    // close it now; the next open action will show ImGui.
+    if (HacksLayer::isOpened()) {
+        HacksLayer::get()->onClose(nullptr);
+        return;
+    }
+#endif
+
     // Reverse an in-progress transition instead of ignoring a repeated tap.
     ImGuiStyle& style = ImGui::GetStyle();
     const bool wasAnimating = g_isAnimating;
@@ -218,6 +245,14 @@ void SettingsRender() {
     if (ImGuiH::Checkbox("Notify about updates", &notify_updates)) {
         config.set<bool>("ui.notify_updates", notify_updates);
     }
+
+#ifdef GEODE_IS_ANDROID
+    bool mobileView = config.get<bool>("ui.mobile_view", true);
+    if (ImGuiH::Checkbox("Mobile View (off = PC View)", &mobileView)) {
+        config.set<bool>("ui.mobile_view", mobileView);
+    }
+    ImGui::TextDisabled("The selected interface is used the next time GDH is opened.");
+#endif
 
     if (ImGuiH::Button("Show Cheat Hack List", {ImGui::GetContentRegionAvail().x, 0})) {
         auto& activeCheats = GDH::Gui::get().getActiveCheats();
