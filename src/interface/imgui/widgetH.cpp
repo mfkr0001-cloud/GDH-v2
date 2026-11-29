@@ -13,7 +13,11 @@
 #endif
 
 #define COLOR_F32(x) ImVec4 { (((x) >> 24) & 0xFF) / 255.0f, (((x) >> 16) & 0xFF) / 255.0f, (((x) >> 8) & 0xFF) / 255.0f, ((x) & 0xFF) / 255.0f }
-static const auto themeFilePath = geode::Mod::get()->getSaveDir() / "theme.json";
+// NOTE: must stay lazy. Mod::get() is not valid during static initialization
+// (this mod is early-load), so a namespace-scope global here crashes in dlopen.
+static std::filesystem::path getThemeFilePath() {
+    return geode::Mod::get()->getSaveDir() / "theme.json";
+}
 
 namespace ImGuiH {
     std::map<Color, ImVec4> colorTable = {
@@ -234,7 +238,7 @@ namespace ImGuiH {
             json["native"][name] = { color.x, color.y, color.z, color.w };
         }
 
-        std::ofstream outFile(themeFilePath.string());
+        std::ofstream outFile(getThemeFilePath().string());
         if (outFile.is_open()) {
             outFile << json.dump(4);
             outFile.close();
@@ -242,7 +246,7 @@ namespace ImGuiH {
     }
 
     void LoadTheme() {
-        std::ifstream inFile(themeFilePath.string());
+        std::ifstream inFile(getThemeFilePath().string());
         if (!inFile.is_open()) return;
         
         std::string file_contents((std::istreambuf_iterator<char>(inFile)), std::istreambuf_iterator<char>());
@@ -489,7 +493,7 @@ namespace ImGuiH {
                         }
 
                         std::error_code ec;
-                    std::filesystem::copy_file(std::filesystem::path(selectedPath.string()), std::filesystem::path(themeFilePath.string()), std::filesystem::copy_options::overwrite_existing, ec);
+                    std::filesystem::copy_file(std::filesystem::path(selectedPath.string()), std::filesystem::path(getThemeFilePath().string()), std::filesystem::copy_options::overwrite_existing, ec);
                         if (ec) {
                             AddPopup("Failed to copy theme file");
                             return;
@@ -524,7 +528,7 @@ namespace ImGuiH {
                         }
 
                         std::error_code ec;
-                       std::filesystem::copy_file(std::filesystem::path(themeFilePath.string()), std::filesystem::path(selectedPath.string()), std::filesystem::copy_options::overwrite_existing, ec);
+                       std::filesystem::copy_file(std::filesystem::path(getThemeFilePath().string()), std::filesystem::path(selectedPath.string()), std::filesystem::copy_options::overwrite_existing, ec);
                         if (ec) {
                             AddPopup("Failed to export theme file");
                             return;
