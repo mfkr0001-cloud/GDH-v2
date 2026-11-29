@@ -1036,11 +1036,11 @@ $execute {
             if (ImGui::BeginChild("Replay List", {layout.multipleScale(400.f), layout.multipleScale(500.f)})) {
                 for (const auto& replay : replay_list)
                 {
-                    std::string filename_str = replay.filename().string();
+                    std::string filename_str = std::filesystem::path(replay.string()).filename().string();
                     
                     if (ImGuiH::Button(filename_str.c_str(), {ImGui::GetContentRegionAvail().x, 0.0f}))
                     {
-                        engine.replay_name = replay.stem().string();
+                        engine.replay_name = std::filesystem::path(replay.string()).stem().string();
                         ImGui::CloseCurrentPopup();
                     }
                 }
