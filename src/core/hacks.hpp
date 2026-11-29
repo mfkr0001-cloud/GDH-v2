@@ -23,7 +23,12 @@ namespace GDH {
         void setDisabled(bool value);
         void setHandler(geode::Function<void(bool)> func);
         void setEarlyInit(bool value);
-        void addHookPtr(geode::Hook* ptr);     
+        void addHookPtr(geode::Hook* ptr);
+        // Safe variant: accepts the Result returned by Modify::getHook().
+        // A missing hook (e.g. function not bound/hookable on this platform)
+        // is logged and skipped instead of throwing geode::UnwrapException
+        // from a static constructor.
+        void addHookPtr(geode::Result<geode::Hook*> hook);
         void setGameVariableID(const std::string& key);
 
         void setCustomWindowImGui(geode::Function<void()> func) { m_handlerImGui = std::move(func); };
