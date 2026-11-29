@@ -28,7 +28,7 @@ protected:
     geode::TextInput* fpsInput;
     geode::TextInput* bitrateInput;
 
-    bool tryStartRecorder(const std::filesystem::path& path) {
+    bool tryStartRecorder(const asp::fs::Path& path) {
         auto& recorder = GDH::Recorder::get();
         if (!GDH::Utils::isOnlyAsciiPath(path)) {
             recorder.enabled = false;
@@ -58,10 +58,6 @@ protected:
         title->setPosition({winSize.width / 2, winSize.height - 16.f});
         title->setScale(0.7f);
         m_mainLayer->addChild(title);
-
-        auto closeBtn = CCSprite::create("GDH_closeBtn.png"_spr);
-        closeBtn->setScale(0.75f);
-        m_closeBtn->setSprite(closeBtn);
 
         auto createLabel = [&menu](const std::string& text, const cocos2d::CCPoint& position, float scale = 0.6f) {
             auto label = geode::Label::create(text, "GoogleSans.fnt"_spr);
@@ -263,10 +259,6 @@ protected:
         title->setScale(0.7f);
         m_mainLayer->addChild(title);
 
-        auto closeBtn = CCSprite::create("GDH_closeBtn.png"_spr);
-        closeBtn->setScale(0.75f);
-        m_closeBtn->setSprite(closeBtn);
-
         auto scroll = ScrollLayer::create({600.f, 180.f});
         scroll->setPosition({winSize.width / 2 - 300.f, 10.f});
         scroll->m_contentLayer->setLayout(
@@ -280,11 +272,11 @@ protected:
 
         scroll->m_contentLayer->addChild(CCNode::create());
 
-        for (const auto& entry : std::filesystem::directory_iterator(getFolderMacroPath())) {
+        for (const auto& entry : asp::fs::directory_iterator(getFolderMacroPath())) {
             if (entry.is_regular_file() && entry.path().extension() == ".re4") {
                 if (GDH::Utils::isOnlyAsciiPath(entry)) {
                     std::string macroName = entry.path().stem().string();
-                    std::filesystem::path macroPath = entry.path();
+                    asp::fs::Path macroPath = entry.path();
     
                     auto menu = CCMenu::create();
                     menu->setContentSize({600.f, 25.f});
@@ -334,10 +326,6 @@ protected:
 
     bool init() {
         if (!geode::Popup::init(410.f, 300.f, "GDH_square.png"_spr)) return false;
-
-        auto closeBtn = CCSprite::create("GDH_closeBtn.png"_spr);
-        closeBtn->setScale(0.75f);
-        m_closeBtn->setSprite(closeBtn);
 
         m_contentLayer = cocos2d::CCNode::create();
         m_contentLayer->setContentSize(m_mainLayer->getContentSize());
@@ -899,10 +887,10 @@ $execute {
 
                     auto destFolder = getFolderMacroPath();
                     std::error_code ec;
-                    std::filesystem::create_directories(destFolder, ec);
+                    asp::fs::create_directories(destFolder, ec);
                     auto destPath = destFolder / selectedPath.filename();
 
-                    std::filesystem::copy_file(selectedPath, destPath, std::filesystem::copy_options::overwrite_existing, ec);
+                    asp::fs::copy_file(selectedPath, destPath, asp::fs::copy_options::overwrite_existing, ec);
                     if (ec) {
                         GDH::MaterialLayer(FLAlertLayer::create("Import", "Failed to copy file", "OK"))->show();
                         return;
@@ -933,7 +921,7 @@ $execute {
                     if (btn2) {
                         auto fileToDelete = getFolderMacroPath() / (engine.replay_name + ".re4");
                         std::error_code ec;
-                        if (std::filesystem::exists(fileToDelete) && std::filesystem::remove(fileToDelete, ec)) {
+                        if (asp::fs::exists(fileToDelete) && asp::fs::remove(fileToDelete, ec)) {
                             GDH::MaterialLayer(FLAlertLayer::create("Delete Macro", "Macro successfully deleted", "OK"))->show();
                         } else {
                             GDH::MaterialLayer(FLAlertLayer::create("Delete Macro", "Failed to delete macro file", "OK"))->show();
