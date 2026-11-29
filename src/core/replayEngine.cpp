@@ -154,7 +154,8 @@ void ReplayEngine::handle_commands(GJBaseGameLayer* self) {
             isPlayer1 = !isPlayer1;
         }
 
-        #ifdef GEODE_IS_ANDROID
+        // m_allowedButtons exists only in older GD bindings; it is absent in GD 2.2091
+        #if defined(GEODE_IS_ANDROID) && GEODE_COMP_GD_VERSION < 22091
         self->m_allowedButtons.clear();
         #endif
 
