@@ -1,3 +1,4 @@
+
 #include "labels.hpp"
 #include "utils.hpp"
 #include "replayEngine.hpp"
@@ -234,7 +235,7 @@ bool renderVariable(geode::utils::StringBuffer<> &stream, std::string_view var_n
 std::string GDH::Labels::Label::render() const {
     geode::utils::StringBuffer<> stream;
     std::string_view raw = text;
-    
+
     while (!raw.empty()) {
         if (raw[0] == '{') {
             std::string_view::size_type ccurly = raw.find("}");
@@ -243,13 +244,13 @@ std::string GDH::Labels::Label::render() const {
                 raw.remove_prefix(1);
                 continue;
             }
-            
+
             std::string_view var = raw.substr(1, ccurly - 1);
-            
+
             if (!renderVariable(stream, var)) {
                 return "";
             }
-            
+
             raw.remove_prefix(ccurly + 1);
         } else {
             stream.append(raw[0]);
@@ -263,40 +264,51 @@ void Manager::save() {
     nlohmann::json obj;
     obj["cornerPadding"] = cornerPadding;
     obj["midPadding"] = midPadding;
+
     for (const auto &[corner, labelsCorner] : labels) {
         std::string cornerIndice(getCornerKey(corner));
+
         for (const auto &label : labelsCorner) {
             nlohmann::json labelObj;
             labelObj["enabled"] = label.enabled;
             labelObj["type"] = label.type;
+
             switch (label.type) {
                 case LabelType::Text: {
                     labelObj["text"] = label.text;
-                    labelObj["color"] = { label.color[0], label.color[1], label.color[2], label.color[3] };
+                    labelObj["color"] = {
+                        label.color[0], label.color[1],
+                        label.color[2], label.color[3]
+                    };
                     labelObj["rainbow"] = label.rainbow;
                     labelObj["cps"] = label.cps;
                     labelObj["noclip"] = label.noclip;
                     labelObj["size"] = label.size;
                 } break;
+
                 case LabelType::CheatIndicator: {
                     labelObj["size"] = label.size;
                     labelObj["opacity"] = label.color[3];
                 } break;
+
                 case LabelType::Spacing: {
                     labelObj["spacing"] = label.size;
                 } break;
             }
+
             obj[cornerIndice].push_back(labelObj);
         }
     }
-    std::ofstream outFile(getLabelsDataPath());
+
+    std::ofstream outFile(getLabelsDataPath().string());
+
     if (outFile.is_open()) {
         outFile << obj.dump(4);
     }
 }
 
 void Manager::load() {
-    std::ifstream inFile(getLabelsDataPath());
+    std::ifstream inFile(getLabelsDataPath().string());
     if (!inFile.is_open()) return;
 
     labels.clear();
@@ -309,15 +321,21 @@ void Manager::load() {
     labels[Corner::Bottom_Left] = {};
     labels[Corner::Bottom_Center] = {};
     labels[Corner::Bottom_Right] = {};
-    
-    std::string file_contents((std::istreambuf_iterator<char>(inFile)), std::istreambuf_iterator<char>());
+
+    std::string file_contents(
+        (std::istreambuf_iterator<char>(inFile)),
+        std::istreambuf_iterator<char>()
+    );
+
     inFile.close();
-    
-    nlohmann::json obj = nlohmann::json::parse(file_contents, nullptr, false);
+
+    nlohmann::json obj =
+        nlohmann::json::parse(file_contents, nullptr, false);
+
     if (obj.is_discarded()) {
         return;
     }
-    
+
     cornerPadding = obj.value("cornerPadding", 4.0f);
     midPadding = obj.value("midPadding", 3.0f);
 
@@ -330,21 +348,37 @@ void Manager::load() {
 
             switch (i["type"].get<LabelType>()) {
                 case LabelType::Text: {
-                    std::array<float, 4> color = { i["color"][0], i["color"][1], i["color"][2], i["color"][3] };
+                    std::array<float, 4> color = {
+                        i["color"][0], i["color"][1],
+                        i["color"][2], i["color"][3]
+                    };
+
                     bool rainbow = i.value("rainbow", false);
                     bool cps = i.value("cps", false);
                     bool noclip = i.value("noclip", false);
-                    
-                    auto& lbl = labelsCorner.emplace_back(i["text"], color, i["size"], rainbow, cps, noclip);
+
+                    auto& lbl = labelsCorner.emplace_back(
+                        i["text"], color, i["size"],
+                        rainbow, cps, noclip
+                    );
+
                     lbl.enabled = enabled;
                 } break;
+
                 case LabelType::CheatIndicator: {
                     float opacity = i.value("opacity", 1.0f);
-                    auto& lbl = labelsCorner.emplace_back(i["size"].get<float>(), LabelType::CheatIndicator, opacity);
+                    auto& lbl = labelsCorner.emplace_back(
+                        i["size"].get<float>(),
+                        LabelType::CheatIndicator,
+                        opacity
+                    );
                     lbl.enabled = enabled;
                 } break;
+
                 case LabelType::Spacing: {
-                    auto& lbl = labelsCorner.emplace_back(i["spacing"].get<float>());
+                    auto& lbl = labelsCorner.emplace_back(
+                        i["spacing"].get<float>()
+                    );
                     lbl.enabled = enabled;
                 } break;
             }
@@ -367,14 +401,15 @@ class $modify(LabelsPlayLayer, PlayLayer) {
         (void) self.setHookPriority("PlayLayer::destroyPlayer", -35);
     }
 
-    bool init(GJGameLevel *level, bool useReplay, bool dontCreateObjects) {
-        if (!PlayLayer::init(level, useReplay, dontCreateObjects)) return false;
+    bool init(GJGameLevel* level, bool dontCreateObjects) {
+        if (!PlayLayer::init(level, dontCreateObjects)) return false;
 
         auto fields = m_fields.self();
 
         fields->labelsMenu = cocos2d::CCMenu::create();
         fields->labelsMenu->setPosition({0, 0});
         fields->labelsMenu->setID("labels-menu"_spr);
+
         if (m_uiLayer) {
             m_uiLayer->addChild(fields->labelsMenu, 999);
         }
@@ -400,14 +435,20 @@ class $modify(LabelsPlayLayer, PlayLayer) {
             return PlayLayer::destroyPlayer(player, obj);
 
         auto fields = m_fields.self();
+
         if (!m_isPracticeMode && (!m_level || !m_level->isPlatformer())) {
             float currentEnd = GDH::Utils::getRealProgress(this);
-            GDH::Labels::Manager::get().updateBestRun(fields->startPercent, currentEnd);
+            GDH::Labels::Manager::get().updateBestRun(
+                fields->startPercent,
+                currentEnd
+            );
         }
 
         auto& config = Config::get();
-        if (config.get<bool>("core.noclip", false))
+
+        if (config.get<bool>("core.noclip", false)) {
             NoclipAccuracy::get().handle_death();
+        }
 
         PlayLayer::destroyPlayer(player, obj);
     }
@@ -418,7 +459,6 @@ class $modify(LabelsPlayLayer, PlayLayer) {
         NoclipAccuracy::get().handle_reset();
 
         auto fields = m_fields.self();
-        auto& mgr = GDH::Labels::Manager::get();
 
         if (!m_level || !m_level->isPlatformer()) {
             fields->startPercent = GDH::Utils::getRealProgress(this);
@@ -432,23 +472,28 @@ class $modify(LabelsPlayLayer, PlayLayer) {
             if (m_level && m_level->isPlatformer()) {
                 GDH::Labels::Manager::get().updateBestTime(m_timePlayed);
             } else {
-                GDH::Labels::Manager::get().updateBestRun(fields->startPercent, 100.0f);
+                GDH::Labels::Manager::get().updateBestRun(
+                    fields->startPercent,
+                    100.0f
+                );
             }
         }
+
         PlayLayer::levelComplete();
     }
 
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
+
         g_rainbowHue += 0.125f * dt;
         if (g_rainbowHue > 1.0f) g_rainbowHue -= 1.0f;
 
         CpsCounter::get().update(dt);
     }
-    
+
     void updateProgressbar() {
         PlayLayer::updateProgressbar();
-        
+
         auto& config = Config::get();
         auto& manager = GDH::Labels::Manager::get();
         auto fields = m_fields.self();
@@ -458,15 +503,20 @@ class $modify(LabelsPlayLayer, PlayLayer) {
         bool safe_mode = config.get<bool>("core.safe_mode", false);
         bool auto_safe_mode = config.get<bool>("level.auto_safe_mode", false);
 
-        bool indicate_when_cheating = config.get<bool>("level.cheat_indicator::indicate_when_cheating", false);
+        bool indicate_when_cheating =
+            config.get<bool>("level.cheat_indicator::indicate_when_cheating", false);
+
         bool is_cheating = manager.m_cheatedInCurrentAttempt;
 
-        bool cheat_indicator_enabled = config.get<bool>("level.cheat_indicator", false) && (!indicate_when_cheating || is_cheating || safe_mode);
+        bool cheat_indicator_enabled =
+            config.get<bool>("level.cheat_indicator", false) &&
+            (!indicate_when_cheating || is_cheating || safe_mode);
 
         static bool was_disabled = false;
 
         if (disable_all != was_disabled) {
             was_disabled = disable_all;
+
             for (auto &[corner, labelVec] : fields->labelObjs) {
                 for (auto* label : labelVec) {
                     if (label) label->setVisible(!disable_all);
@@ -476,10 +526,14 @@ class $modify(LabelsPlayLayer, PlayLayer) {
 
         if (disable_all) return;
 
-        auto windowSize = cocos2d::CCDirector::sharedDirector()->getWinSize();
-        
+        auto windowSize =
+            cocos2d::CCDirector::sharedDirector()->getWinSize();
+
         for (auto &[corner, labelVec] : fields->labelObjs) {
-            float y = 0.0f, labelsHeight = 0.0f; int i = 0;
+            float y = 0.0f;
+            float labelsHeight = 0.0f;
+            int i = 0;
+
             auto cornerProps = getCornerProps(corner);
 
             for (const auto &labelObj : manager.labels[corner]) {
@@ -488,37 +542,50 @@ class $modify(LabelsPlayLayer, PlayLayer) {
 
                 if (labelObj.type == LabelType::Text) {
                     std::string renderedText = labelObj.render();
-                    if (renderedText.empty()) continue; 
+                    if (renderedText.empty()) continue;
 
-                    geode::Label *label = nullptr;
-                    if (i < labelVec.size()) {
+                    geode::Label* label = nullptr;
+
+                    if (i < static_cast<int>(labelVec.size())) {
                         label = labelVec[i];
                     } else {
                         label = geode::Label::create("", "bigFont.fnt");
                         label->setAnchorPoint(cornerProps.anchor);
                         label->setAlignment(cornerProps.align);
+
                         if (fields->labelsMenu) {
                             fields->labelsMenu->addChild(label);
                         }
+
                         labelVec.push_back(label);
                     }
 
                     i++;
-                
+
                     label->setScale(labelObj.size);
                     label->setText(renderedText);
 
                     float labelWidth = label->getContentWidth() * labelObj.size;
                     float maxWidth = windowSize.width - (manager.cornerPadding * 2.0f);
+
                     if (labelWidth > maxWidth && labelWidth > 0.0f) {
                         float autoScale = (maxWidth / labelWidth) * labelObj.size;
                         label->setScale(autoScale);
                     }
 
                     if (labelObj.rainbow) {
-                        float r, g, b; GDH::Utils::hsvToRgb(g_rainbowHue, 1.0f, 1.0f, r, g, b);
-                        label->setColor({static_cast<GLubyte>(r * 255), static_cast<GLubyte>(g * 255), static_cast<GLubyte>(b * 255)});
-                    } 
+                        float r, g, b;
+                        GDH::Utils::hsvToRgb(
+                            g_rainbowHue, 1.0f, 1.0f,
+                            r, g, b
+                        );
+
+                        label->setColor({
+                            static_cast<GLubyte>(r * 255),
+                            static_cast<GLubyte>(g * 255),
+                            static_cast<GLubyte>(b * 255)
+                        });
+                    }
                     else if (labelObj.cps) {
                         bool isPressed = false;
 
@@ -527,7 +594,9 @@ class $modify(LabelsPlayLayer, PlayLayer) {
                         } else if (labelObj.text.find("p1::") != std::string::npos) {
                             isPressed = CpsCounter::get().p1_push;
                         } else {
-                            isPressed = CpsCounter::get().p1_push || CpsCounter::get().p2_push;
+                            isPressed =
+                                CpsCounter::get().p1_push ||
+                                CpsCounter::get().p2_push;
                         }
 
                         if (isPressed) {
@@ -541,31 +610,47 @@ class $modify(LabelsPlayLayer, PlayLayer) {
                         }
                     }
                     else if (labelObj.noclip) {
-                        NoclipAccuracy::get().prevDied ? label->setColor({255, 0, 0}) 
-                        : label->setColor({static_cast<GLubyte>(labelObj.color[0] * 255),
-                            static_cast<GLubyte>(labelObj.color[1] * 255),static_cast<GLubyte>(labelObj.color[2] * 255)});
+                        if (NoclipAccuracy::get().prevDied) {
+                            label->setColor({255, 0, 0});
+                        } else {
+                            label->setColor({
+                                static_cast<GLubyte>(labelObj.color[0] * 255),
+                                static_cast<GLubyte>(labelObj.color[1] * 255),
+                                static_cast<GLubyte>(labelObj.color[2] * 255)
+                            });
+                        }
                     }
                     else {
-                        label->setColor({static_cast<GLubyte>(labelObj.color[0] * 255),
-                            static_cast<GLubyte>(labelObj.color[1] * 255),static_cast<GLubyte>(labelObj.color[2] * 255)});
+                        label->setColor({
+                            static_cast<GLubyte>(labelObj.color[0] * 255),
+                            static_cast<GLubyte>(labelObj.color[1] * 255),
+                            static_cast<GLubyte>(labelObj.color[2] * 255)
+                        });
                     }
-                    label->setOpacity(static_cast<GLubyte>(labelObj.color[3] * 255));
 
-                    y += label->getContentHeight() * label->getScaleY() + manager.midPadding;
-                } 
+                    label->setOpacity(
+                        static_cast<GLubyte>(labelObj.color[3] * 255)
+                    );
+
+                    y += label->getContentHeight() *
+                        label->getScaleY() + manager.midPadding;
+                }
                 else if (labelObj.type == LabelType::CheatIndicator) {
                     if (!cheat_indicator_enabled) continue;
-                    
-                    geode::Label *label = nullptr;
-                    if (i < labelVec.size()) {
+
+                    geode::Label* label = nullptr;
+
+                    if (i < static_cast<int>(labelVec.size())) {
                         label = labelVec[i];
                     } else {
                         label = geode::Label::create(".", "bigFont.fnt");
                         label->setAnchorPoint(cornerProps.anchor);
                         label->setAlignment(cornerProps.align);
+
                         if (fields->labelsMenu) {
                             fields->labelsMenu->addChild(label);
                         }
+
                         labelVec.push_back(label);
                     }
 
@@ -577,27 +662,31 @@ class $modify(LabelsPlayLayer, PlayLayer) {
 
                     if (safe_mode) {
                         label->setColor({255, 128, 0});
-                    } 
+                    }
                     else if (is_cheating) {
-                        if (auto_safe_mode)
+                        if (auto_safe_mode) {
                             label->setColor({255, 128, 0});
-                        else
+                        } else {
                             label->setColor({255, 0, 0});
-                    } 
+                        }
+                    }
                     else {
                         label->setColor({0, 255, 0});
                     }
 
-                    label->setOpacity(static_cast<GLubyte>(labelObj.color[3] * 255));
+                    label->setOpacity(
+                        static_cast<GLubyte>(labelObj.color[3] * 255)
+                    );
 
-                    y += (label->getContentHeight()) * labelObj.size + manager.midPadding;
-                } 
+                    y += label->getContentHeight() *
+                        labelObj.size + manager.midPadding;
+                }
                 else if (labelObj.type == LabelType::Spacing) {
                     y += labelObj.size + manager.midPadding;
                 }
             }
 
-            for (; i < labelVec.size(); i++) {
+            for (; i < static_cast<int>(labelVec.size()); i++) {
                 labelVec[i]->setOpacity(0);
             }
 
@@ -608,19 +697,37 @@ class $modify(LabelsPlayLayer, PlayLayer) {
             for (const auto &labelObj : manager.labels[corner]) {
                 if (!labelObj.enabled) continue;
                 if (labelObj.noclip && !noclip_enabled) continue;
-                
+
                 if (labelObj.type == LabelType::Text) {
-                    if (labelObj.render().empty()) continue; 
-                    geode::Label *label = labelVec[i++];
-                    label->setPosition(getCornerPos(corner, manager.cornerPadding, windowSize, y, labelsHeight));
-                    y += label->getContentHeight() * label->getScaleY() + manager.midPadding;
-                } 
+                    if (labelObj.render().empty()) continue;
+
+                    geode::Label* label = labelVec[i++];
+
+                    label->setPosition(
+                        getCornerPos(
+                            corner, manager.cornerPadding,
+                            windowSize, y, labelsHeight
+                        )
+                    );
+
+                    y += label->getContentHeight() *
+                        label->getScaleY() + manager.midPadding;
+                }
                 else if (labelObj.type == LabelType::CheatIndicator) {
                     if (!cheat_indicator_enabled) continue;
-                    geode::Label *label = labelVec[i++];
-                    label->setPosition(getCornerPos(corner, manager.cornerPadding, windowSize, y, labelsHeight));
-                    y += (label->getContentHeight()) * labelObj.size + manager.midPadding;
-                } 
+
+                    geode::Label* label = labelVec[i++];
+
+                    label->setPosition(
+                        getCornerPos(
+                            corner, manager.cornerPadding,
+                            windowSize, y, labelsHeight
+                        )
+                    );
+
+                    y += label->getContentHeight() *
+                        labelObj.size + manager.midPadding;
+                }
                 else if (labelObj.type == LabelType::Spacing) {
                     y += labelObj.size + manager.midPadding;
                 }
@@ -634,15 +741,24 @@ class $modify(LabelsGJBaseGameLayer, GJBaseGameLayer) {
         GJBaseGameLayer::handleButton(down, button, isPlayer1);
 
         if (button == 1) {
-            bool swapControls = GameManager::sharedState()->getGameVariable("0010");
-            bool isDualAnd2P = m_gameState.m_isDualMode && m_level && m_level->m_twoPlayerMode;
-            bool isP1 = isDualAnd2P ? (swapControls ? !isPlayer1 : isPlayer1) : true;
+            bool swapControls =
+                GameManager::sharedState()->getGameVariable("0010");
+
+            bool isDualAnd2P =
+                m_gameState.m_isDualMode &&
+                m_level &&
+                m_level->m_twoPlayerMode;
+
+            bool isP1 =
+                isDualAnd2P
+                    ? (swapControls ? !isPlayer1 : isPlayer1)
+                    : true;
 
             CpsCounter::get().click(down, isP1);
         }
     }
 
-    void processCommands(float dt, bool isHalfTick, bool isLastTick) {       
+    void processCommands(float dt, bool isHalfTick, bool isLastTick) {
         GJBaseGameLayer::processCommands(dt, isHalfTick, isLastTick);
         NoclipAccuracy::get().handle_update(this, dt);
     }
@@ -650,7 +766,10 @@ class $modify(LabelsGJBaseGameLayer, GJBaseGameLayer) {
 
 class $modify(FPSCounterCCScheduler, cocos2d::CCScheduler) {
     static void onModify(auto& self) {
-        (void) self.setHookPriority("cocos2d::CCScheduler::update", geode::Priority::First); 
+        (void) self.setHookPriority(
+            "cocos2d::CCScheduler::update",
+            geode::Priority::First
+        );
     }
 
     void update(float dt) {
