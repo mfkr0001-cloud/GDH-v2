@@ -1,3 +1,4 @@
+
 #pragma once
 
 #include <Geode/Geode.hpp>
@@ -8,6 +9,8 @@
 #include <unordered_map>
 #include <variant>
 #include <type_traits>
+#include <filesystem>
+#include <system_error>
 #include <asp/fs.hpp>
 
 inline asp::fs::Path getFolderPath() {
@@ -169,8 +172,11 @@ public:
             auto CheckDir = [](const asp::fs::Path& path) {
                 std::error_code ec;
 
-                if (!asp::fs::is_directory(path, ec)) {
-                    asp::fs::create_directories(path, ec);
+                std::filesystem::path nativePath(path.string());
+
+                if (!std::filesystem::is_directory(nativePath, ec)) {
+                    ec.clear();
+                    std::filesystem::create_directories(nativePath, ec);
                 }
             };
 
