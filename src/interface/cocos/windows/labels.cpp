@@ -50,6 +50,7 @@ protected:
             {"Level ID", "{level_id}"},
             {"Level progress", "{progress:2}"},
             {"Noclip Accuracy (%)", "{noclip_accuracy}%"},
+            {"Noclip Deaths", "{noclip_deaths} Noclip Deaths"},
             {"Normal Percent", "{normal_percent}%"},
             {"Practice Percent", "{practice_percent}%"},
             {"Player 1 Information", "{p1::x}{\\n}{p1::y}{\\n}{p1::y_vel}{\\n}P1Flip: {p1::is_upside_down}"},
@@ -95,7 +96,7 @@ protected:
                 } else {
                     bool isRainbow = (name == "Rainbow Text");
                     bool isCPS = name.contains("CPS Counter");
-                    bool isNoclip = (name == "Death Counter" || name == "Noclip Accuracy (%)");
+                    bool isNoclip = (name == "Death Counter" || name == "Noclip Accuracy (%)" || name == "Noclip Deaths");
                     std::array<float, 4> color = {1.f, 1.f, 1.f, 0.3f};
                     if (isRainbow) color[3] = 0.85f;
 
