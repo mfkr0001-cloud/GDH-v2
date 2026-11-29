@@ -13,6 +13,11 @@ $execute {
 
     window.setCustomWindowCocos([&config, &gui](cocos2d::CCNode* node) {
         auto tab = static_cast<HacksTab*>(node);
+        tab->addConfigToggle("Mobile View (off = PC View)", "ui.mobile_view", true, [](bool enabled) {
+            if (!enabled && HacksLayer::isOpened()) {
+                HacksLayer::get()->onClose(nullptr);
+            }
+        });
         tab->addConfigFloatInput("Floating Button Size (0.1 - 5)", "ui_icon.scale", 0.5f, 0.1f, 5.f, [](float val) {
             OverlayButton::get()->setSizeScale(val);
         });
