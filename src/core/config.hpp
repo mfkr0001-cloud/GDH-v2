@@ -6,6 +6,7 @@
 #include <string>
 #include <json.hpp>
 #include <fstream>
+#include <cstdio>
 #include <unordered_map>
 #include <variant>
 #include <type_traits>
@@ -120,40 +121,44 @@ public:
         }
     }
 
+    // NOTE: Config::get() is first called from static initializers (Hack::addHookPtr),
+    // so C stdio is used here instead of iostreams: std::ifstream/std::ofstream crash
+    // (ios_base destructor) when used that early on Android.
     void load(const asp::fs::Path& filepath) {
-        std::ifstream inFile(filepath.string());
+        std::FILE* inFile = std::fopen(filepath.string().c_str(), "rb");
+        if (!inFile) return;
 
-        if (inFile.is_open()) {
-            std::string file_contents(
-                (std::istreambuf_iterator<char>(inFile)),
-                std::istreambuf_iterator<char>()
-            );
-
-            nlohmann::json json =
-                nlohmann::json::parse(file_contents, nullptr, false);
-
-            if (json.is_discarded()) {
-                return;
-            }
-
-            loadFromJson(json);
-            inFile.close();
+        std::string file_contents;
+        char buffer[4096];
+        size_t read = 0;
+        while ((read = std::fread(buffer, 1, sizeof(buffer), inFile)) > 0) {
+            file_contents.append(buffer, read);
         }
+        std::fclose(inFile);
+
+        nlohmann::json json =
+            nlohmann::json::parse(file_contents, nullptr, false);
+
+        if (json.is_discarded()) {
+            return;
+        }
+
+        loadFromJson(json);
     }
 
     void save(const asp::fs::Path& filepath) const {
-        std::ofstream outFile(filepath.string());
+        std::FILE* outFile = std::fopen(filepath.string().c_str(), "wb");
+        if (!outFile) return;
 
-        if (outFile.is_open()) {
-            outFile << constructJson().dump(
-                4,
-                ' ',
-                false,
-                nlohmann::json::error_handler_t::replace
-            );
+        std::string data = constructJson().dump(
+            4,
+            ' ',
+            false,
+            nlohmann::json::error_handler_t::replace
+        );
 
-            outFile.close();
-        }
+        std::fwrite(data.data(), 1, data.size(), outFile);
+        std::fclose(outFile);
     }
 
     template <typename T>
