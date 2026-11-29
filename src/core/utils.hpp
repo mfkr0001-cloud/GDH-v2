@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <asp/fs.hpp>
 
 namespace GDH { namespace Utils {
     
@@ -24,7 +25,7 @@ namespace GDH { namespace Utils {
     cocos2d::ccColor4F hexToColor4F(std::string_view hexStr);
 
     uintptr_t PatternScan(uintptr_t base, uintptr_t scanSize, const std::string signature);
-    bool isOnlyAsciiPath(const std::filesystem::path& p);
+    bool isOnlyAsciiPath(const asp::fs::Path& p);
 
     void checkModUpdate(geode::Function<void(bool)> callback);
 } }
