@@ -65,7 +65,7 @@ void AudioRecorder::stop() {
     m_masterGroup->setPaused(false);
 
     #ifdef GEODE_IS_WINDOWS
-    std::filesystem::path folder = Config::get().get<std::string>("recorder::path", (getFolderPath() / "Showcases").string());
+    asp::fs::Path folder = Config::get().get<std::string>("recorder::path", (getFolderPath() / "Showcases").string());
     save_to_wav(folder / audio_name);
     #endif
 }
@@ -99,7 +99,7 @@ void AudioRecorder::wait_for_audio(double dt) {
     }
 }
 
-void AudioRecorder::save_to_wav(const std::filesystem::path& filename) {
+void AudioRecorder::save_to_wav(const asp::fs::Path& filename) {
     std::lock_guard<std::mutex> lock(m_lock);
     if (m_data.empty()) return;
 
@@ -107,9 +107,9 @@ void AudioRecorder::save_to_wav(const std::filesystem::path& filename) {
     FMODAudioEngine::sharedEngine()->m_system->getSoftwareFormat(&sampleRate, nullptr, &channels);
     if (sampleRate == 0 || channels == 0) return;
 
-    std::filesystem::create_directories(filename.parent_path());
+    asp::fs::create_directories(filename.parent_path());
 
-    std::ofstream outFile(filename, std::ios::binary);
+    std::ofstream outFile(filename.string(), std::ios::binary);
     if (!outFile.is_open()) return;
 
     struct WavHeader {
