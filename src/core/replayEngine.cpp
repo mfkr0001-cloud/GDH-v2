@@ -154,7 +154,7 @@ void ReplayEngine::handle_commands(GJBaseGameLayer* self) {
         }
 
         #ifdef GEODE_IS_ANDROID
-        self->m_allowedButtons.clear();
+        self->m_queuedButtons.clear();
         #endif
 
         cps.click(m_inputFrames[m_inputIndex].down, !m_inputFrames[m_inputIndex].isPlayer2);
@@ -206,7 +206,7 @@ std::string ReplayEngine::save(const std::string& replay_name) {
     if (m_inputFrames.empty())
         return "Replay doesn't have actions";
 
-    std::ofstream out(getFolderMacroPath() / std::string(replay_name + ".re4"), std::ios::binary);
+    std::ofstream out((getFolderMacroPath() / std::string(replay_name + ".re4")).string(), std::ios::binary);
     if (!out.is_open()) return "Failed to save Replay";
 
     out.write("RE4", 3);
@@ -249,7 +249,7 @@ std::string ReplayEngine::save(const std::string& replay_name) {
 
 std::string ReplayEngine::load(const std::string& replay_name) {
 
-    std::ifstream in(getFolderMacroPath() / std::string(replay_name + ".re4"), std::ios::binary);
+    std::ifstream in((getFolderMacroPath() / std::string(replay_name + ".re4")).string(), std::ios::binary);
     if (!in.is_open()) return "Failed to open Replay";
 
     m_physicFrames.clear();
